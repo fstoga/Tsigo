@@ -6,12 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
+import 'package:tsigo/core/security/password_policy.dart';
 import 'package:tsigo/core/settings/app_settings.dart';
 import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
 
-/// Settings screen covering theme, language, Supabase cloud sync, and JSON
-/// backup export/import.
+/// Settings screen covering theme, language, Supabase cloud sync, optional
+/// TOTP 2FA, and JSON backup export/import.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -115,68 +116,133 @@ class SettingsScreen extends ConsumerWidget {
     AppStrings strings, {
     required bool isSignUp,
   }) async {
-    final emailCtrl = TextEditingController();
-    final passCtrl = TextEditingController();
-    final messenger = ScaffoldMessenger.of(context);
-
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(isSignUp ? strings.signUpEmail : strings.signInEmail),
-        content: SizedBox(
-          width: 380,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(labelText: strings.emailLabel),
+      builder: (dialogContext) =>
+          _EmailAuthDialog(strings: strings, isSignUp: isSignUp),
+    );
+  }
+
+  Future<void> _manageTwoFactor(
+    BuildContext context,
+    WidgetRef ref,
+    AppStrings strings,
+  ) async {
+    final auth = ref.read(authActionsProvider);
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final factors = await auth.listVerifiedTotpFactors();
+      if (!context.mounted) return;
+
+      if (factors.isNotEmpty) {
+        final disable = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(strings.twoFactorTitle),
+            content: Text(strings.twoFactorEnabled),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(strings.cancel),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: passCtrl,
-                obscureText: true,
-                decoration: InputDecoration(labelText: strings.passwordLabel),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                  foregroundColor: Colors.white,
+                ),
+                child: Text(strings.disable2fa),
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () async {
-              try {
-                final auth = ref.read(authActionsProvider);
-                if (isSignUp) {
-                  await auth.signUpWithEmail(
-                    email: emailCtrl.text.trim(),
-                    password: passCtrl.text,
-                  );
-                } else {
-                  await auth.signInWithEmail(
-                    email: emailCtrl.text.trim(),
-                    password: passCtrl.text,
-                  );
-                }
-                if (dialogContext.mounted) {
-                  Navigator.of(dialogContext).pop();
-                }
-              } on Exception catch (error) {
-                messenger.showSnackBar(SnackBar(content: Text('$error')));
-              }
-            },
-            child: Text(isSignUp ? strings.signUpEmail : strings.signInEmail),
-          ),
-        ],
-      ),
-    );
+        );
+        if (disable ?? false) {
+          for (final factor in factors) {
+            await auth.unenrollFactor(factor.id);
+          }
+          messenger.showSnackBar(
+            SnackBar(content: Text(strings.twoFactorDisabled)),
+          );
+        }
+        return;
+      }
 
-    emailCtrl.dispose();
-    passCtrl.dispose();
+      final enrollment = await auth.enrollTotp();
+      if (!context.mounted) return;
+
+      final codeCtrl = TextEditingController();
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(strings.enable2fa),
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  strings.totpSecretLabel,
+                  style: const TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: dialogContext.tsigoColors.emptyTile,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: SelectableText(
+                    enrollment.secret,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: codeCtrl,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: InputDecoration(labelText: strings.totpCodeLabel),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              onPressed: () async {
+                try {
+                  await auth.verifyTotpEnrollment(
+                    factorId: enrollment.factorId,
+                    code: codeCtrl.text,
+                  );
+                  if (dialogContext.mounted) {
+                    Navigator.of(dialogContext).pop();
+                  }
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(strings.twoFactorActivated)),
+                  );
+                } on Exception catch (error) {
+                  messenger.showSnackBar(SnackBar(content: Text('$error')));
+                }
+              },
+              child: Text(strings.verifyAndEnable),
+            ),
+          ],
+        ),
+      );
+      codeCtrl.dispose();
+    } on Exception catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('$error')));
+    }
   }
 
   @override
@@ -276,10 +342,30 @@ class SettingsScreen extends ConsumerWidget {
                             ],
                           )
                         else
-                          OutlinedButton.icon(
-                            onPressed: () => unawaited(authActions.signOut()),
-                            icon: const Icon(Icons.logout_rounded, size: 18),
-                            label: Text(strings.signOut),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () => unawaited(
+                                  _manageTwoFactor(context, ref, strings),
+                                ),
+                                icon: const Icon(
+                                  Icons.verified_user_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(strings.twoFactorTitle),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    unawaited(authActions.signOut()),
+                                icon: const Icon(
+                                  Icons.logout_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(strings.signOut),
+                              ),
+                            ],
                           ),
                       ],
                     ],
@@ -396,11 +482,11 @@ class SettingsScreen extends ConsumerWidget {
                 child: ListTile(
                   leading: Icon(
                     Icons.calendar_month_rounded,
-                    color: tokens.mutedText,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                  title: Text(strings.googleCalendarSoon),
+                  title: Text(strings.googleCalendarTitle),
                   subtitle: Text(
-                    strings.googleCalendarSoonSubtitle,
+                    strings.googleCalendarActiveSubtitle,
                     style: TextStyle(fontSize: 12, color: tokens.mutedText),
                   ),
                 ),
@@ -409,6 +495,159 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _EmailAuthDialog extends ConsumerStatefulWidget {
+  const _EmailAuthDialog({required this.strings, required this.isSignUp});
+
+  final AppStrings strings;
+  final bool isSignUp;
+
+  @override
+  ConsumerState<_EmailAuthDialog> createState() => _EmailAuthDialogState();
+}
+
+class _EmailAuthDialogState extends ConsumerState<_EmailAuthDialog> {
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final evaluation = PasswordPolicy.evaluate(_passCtrl.text);
+    if (widget.isSignUp && !evaluation.isAcceptable) return;
+
+    setState(() => _submitting = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final auth = ref.read(authActionsProvider);
+      if (widget.isSignUp) {
+        await auth.signUpWithEmail(
+          email: _emailCtrl.text.trim(),
+          password: _passCtrl.text,
+        );
+      } else {
+        await auth.signInWithEmail(
+          email: _emailCtrl.text.trim(),
+          password: _passCtrl.text,
+        );
+      }
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } on Exception catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('$error')));
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = widget.strings;
+    final evaluation = PasswordPolicy.evaluate(_passCtrl.text);
+    final showMeter = widget.isSignUp && _passCtrl.text.isNotEmpty;
+
+    final (
+      Color barColor,
+      double progress,
+      String label,
+    ) = switch (evaluation.strength) {
+      PasswordStrength.weak => (
+        const Color(0xFFFB7185),
+        0.33,
+        evaluation.isCommonPassword
+            ? strings.passwordTooCommon
+            : strings.passwordWeak,
+      ),
+      PasswordStrength.fair => (
+        const Color(0xFFFBBF24),
+        0.66,
+        strings.passwordFair,
+      ),
+      PasswordStrength.strong => (
+        const Color(0xFF4ADE80),
+        1.0,
+        strings.passwordStrong,
+      ),
+    };
+
+    return AlertDialog(
+      title: Text(widget.isSignUp ? strings.signUpEmail : strings.signInEmail),
+      content: SizedBox(
+        width: 390,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: strings.emailLabel),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _passCtrl,
+              obscureText: true,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: strings.passwordLabel),
+            ),
+            if (showMeter) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 5,
+                  color: barColor,
+                  backgroundColor: context.tsigoColors.emptyTile,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: barColor,
+                ),
+              ),
+            ],
+            if (widget.isSignUp) ...[
+              const SizedBox(height: 6),
+              Text(
+                strings.passwordRequirements,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: context.tsigoColors.mutedText,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+          child: Text(strings.cancel),
+        ),
+        FilledButton(
+          onPressed:
+              _submitting || (widget.isSignUp && !evaluation.isAcceptable)
+              ? null
+              : () => unawaited(_submit()),
+          child: Text(
+            widget.isSignUp ? strings.signUpEmail : strings.signInEmail,
+          ),
+        ),
+      ],
     );
   }
 }

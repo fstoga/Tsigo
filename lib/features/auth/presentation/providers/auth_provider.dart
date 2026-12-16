@@ -2,6 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tsigo/core/config/supabase_config.dart';
 
+/// Enrollment payload returned when starting TOTP 2FA setup.
+final class TotpEnrollment {
+  const TotpEnrollment({
+    required this.factorId,
+    required this.secret,
+    required this.otpAuthUri,
+  });
+
+  final String factorId;
+  final String secret;
+  final String otpAuthUri;
+}
+
 /// Exposes the initialized [SupabaseClient] when [SupabaseConfig.isConfigured]
 /// is true, or `null` when running in local/guest mode.
 final supabaseClientProvider = Provider<SupabaseClient?>((ref) {
@@ -23,7 +36,7 @@ final authUserProvider = StreamProvider<User?>((ref) async* {
   }
 });
 
-/// Encapsulates Supabase authentication operations (Google OAuth & Email).
+/// Encapsulates Supabase authentication and optional TOTP 2FA operations.
 final class AuthActions {
   const AuthActions(this._client);
 
@@ -61,6 +74,53 @@ final class AuthActions {
     final client = _client;
     if (client == null) return;
     await client.auth.signOut();
+  }
+
+  /// Returns all verified TOTP factors currently enrolled for the signed-in user.
+  Future<List<Factor>> listVerifiedTotpFactors() async {
+    final client = _requireClient();
+    final response = await client.auth.mfa.listFactors();
+    return response.totp
+        .where((factor) => factor.status == FactorStatus.verified)
+        .toList(growable: false);
+  }
+
+  /// Starts TOTP 2FA enrollment for authenticator apps (Apple Passwords,
+  /// Google Authenticator, 1Password, etc.).
+  Future<TotpEnrollment> enrollTotp() async {
+    final client = _requireClient();
+    final response = await client.auth.mfa.enroll(
+      factorType: FactorType.totp,
+      issuer: 'Tsigo',
+    );
+    final totp = response.totp;
+    if (totp == null) {
+      throw StateError('Supabase did not return TOTP enrollment details.');
+    }
+    return TotpEnrollment(
+      factorId: response.id,
+      secret: totp.secret,
+      otpAuthUri: totp.uri,
+    );
+  }
+
+  /// Completes TOTP 2FA enrollment by verifying a 6-digit code from the user's
+  /// authenticator app.
+  Future<void> verifyTotpEnrollment({
+    required String factorId,
+    required String code,
+  }) async {
+    final client = _requireClient();
+    await client.auth.mfa.challengeAndVerify(
+      factorId: factorId,
+      code: code.trim(),
+    );
+  }
+
+  /// Removes a TOTP factor so the user can disable 2FA if desired.
+  Future<void> unenrollFactor(String factorId) async {
+    final client = _requireClient();
+    await client.auth.mfa.unenroll(factorId);
   }
 
   SupabaseClient _requireClient() {

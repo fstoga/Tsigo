@@ -167,12 +167,55 @@ final class AppStrings {
   String get importError => isSpanish
       ? 'El JSON no es válido o tiene un formato incompatible'
       : 'Invalid or incompatible JSON backup';
-  String get googleCalendarSoon => isSpanish
-      ? 'Google Calendar (próxima fase)'
-      : 'Google Calendar (coming next phase)';
-  String get googleCalendarSoonSubtitle => isSpanish
-      ? 'Podrás programar bloques recurrentes de tus hábitos directo en tu calendario.'
-      : 'Schedule recurring habit blocks directly into your Google Calendar.';
+  String get googleCalendarTitle => isSpanish
+      ? 'Programar en Google Calendar'
+      : 'Schedule in Google Calendar';
+  String get googleCalendarActiveSubtitle => isSpanish
+      ? 'Abrí cualquier hábito para crear un bloque recurrente en Google Calendar o copiar un evento .ics (sin guardar tokens de Google).'
+      : 'Open any habit to schedule a recurring block in Google Calendar or copy an .ics event (zero Google tokens stored).';
+  String get startTimeLabel => isSpanish ? 'Hora de inicio' : 'Start time';
+  String get durationLabel => isSpanish ? 'Duración' : 'Duration';
+  String get openInGoogleCalendar =>
+      isSpanish ? 'Abrir en Google Calendar' : 'Open in Google Calendar';
+  String get copyIcs =>
+      isSpanish ? 'Copiar .ics (Apple Calendar)' : 'Copy .ics (Apple Calendar)';
+  String get icsCopied => isSpanish
+      ? 'Evento .ics copiado al portapapeles'
+      : '.ics event copied to clipboard';
+  String get calendarPrivacyNote => isSpanish
+      ? 'Mínimo privilegio: abre tu calendario oficial sin pedir acceso a tu cuenta ni guardar tokens.'
+      : 'Least privilege: opens your official calendar without requesting account access or storing tokens.';
+  String get passwordWeak => isSpanish ? 'Contraseña débil' : 'Weak password';
+  String get passwordFair =>
+      isSpanish ? 'Contraseña aceptable' : 'Fair password';
+  String get passwordStrong =>
+      isSpanish ? 'Contraseña segura' : 'Strong password';
+  String get passwordRequirements => isSpanish
+      ? 'Usá al menos 10 caracteres con mayúsculas, minúsculas y un número o símbolo (o una frase de 16+ caracteres).'
+      : 'Use at least 10 characters with upper/lowercase letters and a digit or symbol (or a 16+ char passphrase).';
+  String get passwordTooCommon => isSpanish
+      ? 'Esta contraseña es muy común; elegí otra.'
+      : 'This password is too common; please choose another.';
+  String get twoFactorTitle =>
+      isSpanish ? 'Autenticación en dos pasos (2FA)' : 'Two-factor auth (2FA)';
+  String get twoFactorOptionalSubtitle => isSpanish
+      ? 'Opcional. Protegé tu cuenta con códigos de 6 dígitos (Apple Passwords o Google Authenticator).'
+      : 'Optional. Protect your account with 6-digit codes (Apple Passwords or Google Authenticator).';
+  String get twoFactorEnabled =>
+      isSpanish ? '2FA activo en tu cuenta' : '2FA is enabled on your account';
+  String get enable2fa => isSpanish ? 'Activar 2FA' : 'Enable 2FA';
+  String get disable2fa => isSpanish ? 'Desactivar 2FA' : 'Disable 2FA';
+  String get totpSecretLabel => isSpanish
+      ? 'Agregá esta clave secreta en tu app autenticadora y luego ingresá el código de 6 dígitos:'
+      : 'Add this secret key to your authenticator app, then enter the 6-digit code:';
+  String get totpCodeLabel =>
+      isSpanish ? 'Código de 6 dígitos' : '6-digit code';
+  String get verifyAndEnable =>
+      isSpanish ? 'Verificar y activar' : 'Verify & enable';
+  String get twoFactorActivated =>
+      isSpanish ? '2FA activado correctamente' : '2FA enabled successfully';
+  String get twoFactorDisabled =>
+      isSpanish ? '2FA desactivado' : '2FA disabled';
 
   // Weekday & Month names (ISO: 1 = Monday .. 7 = Sunday)
   String shortWeekday(int isoWeekday) {

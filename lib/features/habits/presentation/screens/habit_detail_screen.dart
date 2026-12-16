@@ -6,6 +6,7 @@ import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/date/calendar_date.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
+import 'package:tsigo/features/calendar/presentation/schedule_calendar_dialog.dart';
 import 'package:tsigo/features/habits/domain/entities/habit.dart';
 import 'package:tsigo/features/habits/presentation/constants/habit_visuals.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
@@ -119,6 +120,13 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            key: const Key('schedule-calendar-button'),
+            tooltip: strings.googleCalendarTitle,
+            onPressed: () =>
+                unawaited(ScheduleCalendarDialog.show(context, habit: habit)),
+            icon: const Icon(Icons.calendar_month_outlined),
+          ),
           IconButton(
             tooltip: strings.edit,
             onPressed: () =>
