@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
+import 'package:tsigo/core/widgets/ios_segmented_control.dart';
 import 'package:tsigo/features/habits/domain/entities/habit.dart';
 import 'package:tsigo/features/habits/domain/entities/habit_frequency.dart';
 import 'package:tsigo/features/habits/presentation/constants/habit_visuals.dart';
@@ -11,7 +12,7 @@ import 'package:tsigo/features/habits/presentation/providers/habit_providers.dar
 
 enum _FrequencyKind { daily, specificDays, weeklyGoal }
 
-/// Responsive modal dialog for creating a new [Habit] or editing an existing one.
+/// Symmetric, iOS-inspired modal dialog for creating or editing a [Habit].
 class HabitFormDialog extends ConsumerStatefulWidget {
   const HabitFormDialog({super.key, this.existingHabit});
 
@@ -128,306 +129,386 @@ class _HabitFormDialogState extends ConsumerState<HabitFormDialog> {
     }
   }
 
+  static Color _contrastOn(Color color) {
+    return color.computeLuminance() > 0.45
+        ? const Color(0xFF0A0A0C)
+        : Colors.white;
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
     final tokens = context.tsigoColors;
     final accent = Color(_selectedColor);
+    final onAccent = _contrastOn(accent);
     final isEditing = widget.existingHabit != null;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        HabitVisuals.iconFor(_selectedIcon),
-                        color: accent,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        isEditing
-                            ? strings.editHabitTitle
-                            : strings.createHabitTitle,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          HabitVisuals.iconFor(_selectedIcon),
+                          color: accent,
+                          size: 21,
                         ),
                       ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                TextFormField(
-                  key: const Key('habit-name-field'),
-                  controller: _nameController,
-                  autofocus: !isEditing,
-                  textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(
-                    labelText: strings.habitNameLabel,
-                    hintText: strings.habitNameHint,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return strings.habitNameRequired;
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _descriptionController,
-                  maxLines: 2,
-                  minLines: 1,
-                  decoration: InputDecoration(
-                    labelText: strings.descriptionLabel,
-                    hintText: strings.descriptionHint,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  strings.frequencyLabel,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.mutedText,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<_FrequencyKind>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment<_FrequencyKind>(
-                        value: _FrequencyKind.daily,
-                        label: Text(strings.daily),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          isEditing
+                              ? strings.editHabitTitle
+                              : strings.createHabitTitle,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
                       ),
-                      ButtonSegment<_FrequencyKind>(
-                        value: _FrequencyKind.specificDays,
-                        label: Text(strings.specificDays),
-                      ),
-                      ButtonSegment<_FrequencyKind>(
-                        value: _FrequencyKind.weeklyGoal,
-                        label: Text(strings.weeklyGoal),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: tokens.cardElevated,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: tokens.mutedText,
+                          ),
+                        ),
                       ),
                     ],
-                    selected: <_FrequencyKind>{_frequencyKind},
-                    onSelectionChanged: (selection) {
+                  ),
+                  const SizedBox(height: 18),
+                  TextFormField(
+                    key: const Key('habit-name-field'),
+                    controller: _nameController,
+                    autofocus: !isEditing,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: strings.habitNameLabel,
+                      hintText: strings.habitNameHint,
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: accent, width: 1.6),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return strings.habitNameRequired;
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _descriptionController,
+                    maxLines: 2,
+                    minLines: 1,
+                    decoration: InputDecoration(
+                      labelText: strings.descriptionLabel,
+                      hintText: strings.descriptionHint,
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: accent, width: 1.6),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _FieldLabel(text: strings.frequencyLabel),
+                  const SizedBox(height: 8),
+                  IosSegmentedControl<_FrequencyKind>(
+                    segments: [
+                      IosSegment<_FrequencyKind>(
+                        value: _FrequencyKind.daily,
+                        label: strings.daily,
+                      ),
+                      IosSegment<_FrequencyKind>(
+                        value: _FrequencyKind.specificDays,
+                        label: strings.specificDays,
+                      ),
+                      IosSegment<_FrequencyKind>(
+                        value: _FrequencyKind.weeklyGoal,
+                        label: strings.weeklyGoal,
+                      ),
+                    ],
+                    selected: _frequencyKind,
+                    onChanged: (next) {
                       setState(() {
-                        _frequencyKind = selection.first;
+                        _frequencyKind = next;
                         _showDaysError = false;
                       });
                     },
                   ),
-                ),
-                if (_frequencyKind == _FrequencyKind.specificDays) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (var day = 1; day <= 7; day++)
-                        FilterChip(
-                          label: Text(strings.shortWeekday(day)),
-                          selected: _selectedWeekdays.contains(day),
-                          selectedColor: accent.withValues(alpha: 0.22),
-                          checkmarkColor: accent,
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _selectedWeekdays.add(day);
-                              } else {
-                                _selectedWeekdays.remove(day);
-                              }
-                              _showDaysError = false;
-                            });
-                          },
-                        ),
-                    ],
-                  ),
-                  if (_showDaysError)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        strings.selectDaysError,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
-                ],
-                if (_frequencyKind == _FrequencyKind.weeklyGoal) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tokens.emptyTile.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: tokens.cardBorder),
-                    ),
-                    child: Row(
+                  if (_frequencyKind == _FrequencyKind.specificDays) ...[
+                    const SizedBox(height: 12),
+                    Row(
                       children: [
-                        Expanded(
-                          child: Text(
-                            strings.timesPerWeekLabel(_timesPerWeek),
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                        for (var day = 1; day <= 7; day++) ...[
+                          if (day > 1) const SizedBox(width: 6),
+                          Expanded(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                setState(() {
+                                  if (_selectedWeekdays.contains(day)) {
+                                    _selectedWeekdays.remove(day);
+                                  } else {
+                                    _selectedWeekdays.add(day);
+                                  }
+                                  _showDaysError = false;
+                                });
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 140),
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: _selectedWeekdays.contains(day)
+                                      ? accent
+                                      : tokens.cardElevated,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: _selectedWeekdays.contains(day)
+                                        ? accent
+                                        : tokens.cardBorder,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    strings.singleLetterWeekday(day),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: _selectedWeekdays.contains(day)
+                                          ? onAccent
+                                          : tokens.mutedText,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                        IconButton(
-                          onPressed: _timesPerWeek > 1
-                              ? () => setState(() => _timesPerWeek--)
-                              : null,
-                          icon: const Icon(Icons.remove_circle_outline_rounded),
-                        ),
-                        IconButton(
-                          onPressed: _timesPerWeek < 7
-                              ? () => setState(() => _timesPerWeek++)
-                              : null,
-                          icon: const Icon(Icons.add_circle_outline_rounded),
-                        ),
+                        ],
                       ],
                     ),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                Text(
-                  strings.colorLabel,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.mutedText,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final colorVal in HabitVisuals.palette)
-                      GestureDetector(
-                        onTap: () => setState(() => _selectedColor = colorVal),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: Color(colorVal),
-                            shape: BoxShape.circle,
-                            border: _selectedColor == colorVal
-                                ? Border.all(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface,
-                                    width: 2.5,
+                    if (_showDaysError)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          strings.selectDaysError,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                  ],
+                  if (_frequencyKind == _FrequencyKind.weeklyGoal) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.cardElevated,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: tokens.cardBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              strings.timesPerWeekLabel(_timesPerWeek),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: _timesPerWeek > 1
+                                ? () => setState(() => _timesPerWeek--)
+                                : null,
+                            icon: const Icon(
+                              Icons.remove_circle_outline_rounded,
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: _timesPerWeek < 7
+                                ? () => setState(() => _timesPerWeek++)
+                                : null,
+                            icon: const Icon(Icons.add_circle_outline_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  _FieldLabel(text: strings.colorLabel),
+                  const SizedBox(height: 10),
+                  // Symmetric 2 x 5 color grid.
+                  GridView.count(
+                    crossAxisCount: 5,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 1.75,
+                    children: [
+                      for (final colorVal in HabitVisuals.palette)
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () =>
+                              setState(() => _selectedColor = colorVal),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 140),
+                            decoration: BoxDecoration(
+                              color: Color(colorVal),
+                              borderRadius: BorderRadius.circular(11),
+                              border: _selectedColor == colorVal
+                                  ? Border.all(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                      width: 2.2,
+                                    )
+                                  : null,
+                            ),
+                            child: _selectedColor == colorVal
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    size: 18,
+                                    color: _contrastOn(Color(colorVal)),
                                   )
                                 : null,
                           ),
-                          child: _selectedColor == colorVal
-                              ? const Icon(
-                                  Icons.check_rounded,
-                                  size: 18,
-                                  color: Color(0xFF0B0E14),
-                                )
-                              : null,
                         ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  strings.iconLabel,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.mutedText,
+                    ],
                   ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final iconKey in HabitVisuals.iconKeys)
-                      InkWell(
-                        onTap: () => setState(() => _selectedIcon = iconKey),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: _selectedIcon == iconKey
-                                ? accent.withValues(alpha: 0.2)
-                                : tokens.emptyTile.withValues(alpha: 0.4),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: _selectedIcon == iconKey
-                                  ? accent
-                                  : tokens.cardBorder,
+                  const SizedBox(height: 18),
+                  _FieldLabel(text: strings.iconLabel),
+                  const SizedBox(height: 10),
+                  // Symmetric 2 x 8 (or 4 x 4 on compact screens) icon grid.
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cols = constraints.maxWidth >= 340 ? 8 : 4;
+                      return GridView.count(
+                        crossAxisCount: cols,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        children: [
+                          for (final iconKey in HabitVisuals.iconKeys)
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  setState(() => _selectedIcon = iconKey),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 140),
+                                decoration: BoxDecoration(
+                                  color: _selectedIcon == iconKey
+                                      ? accent.withValues(alpha: 0.2)
+                                      : tokens.cardElevated,
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(
+                                    color: _selectedIcon == iconKey
+                                        ? accent
+                                        : tokens.cardBorder,
+                                    width: _selectedIcon == iconKey ? 1.5 : 1,
+                                  ),
+                                ),
+                                child: Icon(
+                                  HabitVisuals.iconFor(iconKey),
+                                  size: 19,
+                                  color: _selectedIcon == iconKey
+                                      ? accent
+                                      : tokens.mutedText,
+                                ),
+                              ),
                             ),
-                          ),
-                          child: Icon(
-                            HabitVisuals.iconFor(iconKey),
-                            size: 20,
-                            color: _selectedIcon == iconKey
-                                ? accent
-                                : tokens.mutedText,
-                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _saving
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          child: Text(strings.cancel),
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      child: Text(strings.cancel),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      key: const Key('save-habit-button'),
-                      onPressed: _saving ? null : () => unawaited(_submit()),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: accent,
-                        foregroundColor: const Color(0xFF0B0E14),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          key: const Key('save-habit-button'),
+                          onPressed: _saving
+                              ? null
+                              : () => unawaited(_submit()),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: accent,
+                            foregroundColor: onAccent,
+                          ),
+                          child: Text(strings.save),
+                        ),
                       ),
-                      child: Text(strings.save),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text.toUpperCase(),
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.7,
+        color: context.tsigoColors.mutedText,
       ),
     );
   }

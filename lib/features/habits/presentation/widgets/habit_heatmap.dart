@@ -4,8 +4,12 @@ import 'package:tsigo/core/date/calendar_date.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
 import 'package:tsigo/features/habits/domain/entities/habit_frequency.dart';
 
-/// GitHub/HabitKit-inspired activity heatmap organized in ISO week columns
-/// (Monday at top, Sunday at bottom).
+/// Ultra-fast, GPU-painted GitHub/HabitKit-style contribution heatmap.
+///
+/// Renders the entire grid (up to 52 weeks x 7 days = 364 tiles) inside a
+/// single [CustomPainter] for 60/120 FPS performance across iPhone PWA,
+/// desktop, and web, with streak-momentum color gradation (deeper tones for
+/// isolated completions -> full luminous glow as streaks build).
 class HabitHeatmap extends StatelessWidget {
   const HabitHeatmap({
     super.key,
@@ -14,9 +18,9 @@ class HabitHeatmap extends StatelessWidget {
     required this.frequency,
     required this.today,
     required this.strings,
-    this.weeks = 18,
-    this.showLabels = false,
-    this.onDateTap,
+    this.weeks = 26,
+    this.showMonthLabels = true,
+    this.showWeekdayLabels = false,
   });
 
   final Set<CalendarDate> completedDates;
@@ -25,90 +29,72 @@ class HabitHeatmap extends StatelessWidget {
   final CalendarDate today;
   final AppStrings strings;
   final int weeks;
-  final bool showLabels;
-  final ValueChanged<CalendarDate>? onDateTap;
+  final bool showMonthLabels;
+  final bool showWeekdayLabels;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final tokens = context.tsigoColors;
     final currentWeekStart = today.startOfWeek;
     final firstWeekStart = currentWeekStart.subtractDays((weeks - 1) * 7);
-    final weekStarts = List<CalendarDate>.generate(
-      weeks,
-      (index) => firstWeekStart.addDays(index * 7),
-      growable: false,
-    );
 
-    const spacing = 3.5;
+    const spacing = 2.6;
+    const labelTopHeight = 16.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth.isFinite
-            ? constraints.maxWidth - (showLabels ? 24 : 0)
+            ? constraints.maxWidth - (showWeekdayLabels ? 18 : 0)
             : 320.0;
 
-        final double tileSize = showLabels
-            ? 13.0
+        final double tileSize = showWeekdayLabels
+            ? 11.2
             : ((availableWidth - (weeks - 1) * spacing) / weeks).clamp(
-                10.0,
-                16.0,
+                8.2,
+                11.8,
               );
 
-        final gridContent = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (showLabels) ...[
-              _MonthLabelsRow(
-                weekStarts: weekStarts,
+        final step = tileSize + spacing;
+        final gridWidth = weeks * step - spacing;
+        final gridHeight = 7 * step - spacing;
+        final totalHeight =
+            gridHeight + (showMonthLabels ? labelTopHeight : 0.0);
+
+        final canvasWidget = RepaintBoundary(
+          child: SizedBox(
+            width: gridWidth,
+            height: totalHeight,
+            child: CustomPaint(
+              painter: _HeatmapPainter(
+                firstWeekStart: firstWeekStart,
+                weeks: weeks,
+                today: today,
+                completedDates: completedDates,
+                habitColor: habitColor,
+                frequency: frequency,
+                isDark: isDark,
+                labelColor: tokens.mutedText.withValues(alpha: 0.72),
+                strings: strings,
                 tileSize: tileSize,
                 spacing: spacing,
-                strings: strings,
-                color: tokens.mutedText,
+                topOffset: showMonthLabels ? labelTopHeight : 0.0,
               ),
-              const SizedBox(height: 6),
-            ],
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var w = 0; w < weekStarts.length; w++) ...[
-                  if (w > 0) const SizedBox(width: spacing),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var dayOffset = 0; dayOffset < 7; dayOffset++) ...[
-                        if (dayOffset > 0) const SizedBox(height: spacing),
-                        _HeatmapTile(
-                          date: weekStarts[w].addDays(dayOffset),
-                          today: today,
-                          isCompleted: completedDates.contains(
-                            weekStarts[w].addDays(dayOffset),
-                          ),
-                          isScheduled: frequency.isScheduledOn(
-                            weekStarts[w].addDays(dayOffset),
-                          ),
-                          habitColor: habitColor,
-                          tokens: tokens,
-                          size: tileSize,
-                          onTap: onDateTap,
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ],
             ),
-          ],
+          ),
         );
 
-        final scrollable = SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          reverse: true,
-          physics: const BouncingScrollPhysics(),
-          child: gridContent,
+        final scrollable = ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            reverse: true,
+            physics: const BouncingScrollPhysics(),
+            child: canvasWidget,
+          ),
         );
 
-        if (!showLabels) {
+        if (!showWeekdayLabels) {
           return scrollable;
         }
 
@@ -116,7 +102,7 @@ class HabitHeatmap extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Padding(
-              padding: const EdgeInsets.only(right: 6),
+              padding: const EdgeInsets.only(right: 5),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -124,13 +110,13 @@ class HabitHeatmap extends StatelessWidget {
                     if (day > 1) const SizedBox(height: spacing),
                     SizedBox(
                       height: tileSize,
-                      width: 14,
+                      width: 13,
                       child: Center(
                         child: Text(
                           day.isOdd ? strings.singleLetterWeekday(day) : '',
                           style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w500,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
                             color: tokens.mutedText,
                           ),
                         ),
@@ -148,119 +134,190 @@ class HabitHeatmap extends StatelessWidget {
   }
 }
 
-class _MonthLabelsRow extends StatelessWidget {
-  const _MonthLabelsRow({
-    required this.weekStarts,
+class _HeatmapPainter extends CustomPainter {
+  _HeatmapPainter({
+    required this.firstWeekStart,
+    required this.weeks,
+    required this.today,
+    required this.completedDates,
+    required this.habitColor,
+    required this.frequency,
+    required this.isDark,
+    required this.labelColor,
+    required this.strings,
     required this.tileSize,
     required this.spacing,
-    required this.strings,
-    required this.color,
+    required this.topOffset,
   });
 
-  final List<CalendarDate> weekStarts;
+  final CalendarDate firstWeekStart;
+  final int weeks;
+  final CalendarDate today;
+  final Set<CalendarDate> completedDates;
+  final Color habitColor;
+  final HabitFrequency frequency;
+  final bool isDark;
+  final Color labelColor;
+  final AppStrings strings;
   final double tileSize;
   final double spacing;
-  final AppStrings strings;
-  final Color color;
+  final double topOffset;
 
   @override
-  Widget build(BuildContext context) {
-    final columnStep = tileSize + spacing;
-    final totalWidth = weekStarts.length * columnStep - spacing;
+  void paint(Canvas canvas, Size size) {
+    final step = tileSize + spacing;
+    final radius = Radius.circular(tileSize * 0.28);
 
-    final labels = <Widget>[];
-    int? lastMonth;
+    // Precompute streak-momentum intensity per completed date inside the grid
+    // so consecutive completions create a crisp, natural color gradation.
+    final intensityByDate = _computeGradationLevels();
 
-    for (var i = 0; i < weekStarts.length; i++) {
-      final month = weekStarts[i].month;
-      if (month != lastMonth) {
-        labels.add(
-          Positioned(
-            left: i * columnStep,
-            child: Text(
-              strings.shortMonth(month),
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
+    // Base paints reused across all tiles (zero per-cell widget overhead).
+    final futurePaint = Paint()
+      ..color = habitColor.withValues(alpha: isDark ? 0.04 : 0.05);
+    final unscheduledEmptyPaint = Paint()
+      ..color = habitColor.withValues(alpha: isDark ? 0.065 : 0.08);
+    final scheduledEmptyPaint = Paint()
+      ..color = habitColor.withValues(alpha: isDark ? 0.125 : 0.15);
+
+    // 4-step luminous gradation from deeper tone (level 1) to vivid glow (level 4).
+    final completedPaints = <Paint>[
+      Paint()..color = _shadedColor(0.56),
+      Paint()..color = _shadedColor(0.72),
+      Paint()..color = _shadedColor(0.88),
+      Paint()..color = habitColor,
+    ];
+
+    final todayRingPaint = Paint()
+      ..color = habitColor.withValues(alpha: 0.92)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25;
+
+    // 1. Month labels (never clipped on left or overlapping).
+    if (topOffset > 0) {
+      int? lastMonth;
+      double lastRight = -100;
+
+      for (var w = 0; w < weeks; w++) {
+        final weekStart = firstWeekStart.addDays(w * 7);
+        final month = weekStart.month;
+        if (month == lastMonth) continue;
+
+        final x = w * step;
+        // Skip column 0 if it's a partial leftover week from the previous year
+        // and the next month starts immediately (prevents clipped "ic" label).
+        if (w == 0 && weekStart.day > 14) {
+          lastMonth = month;
+          continue;
+        }
+        if (x < lastRight + 8) continue;
+
+        final painter = TextPainter(
+          text: TextSpan(
+            text: strings.shortMonth(month),
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.1,
+              color: labelColor,
             ),
           ),
-        );
-        lastMonth = month;
+          textDirection: TextDirection.ltr,
+        )..layout();
+
+        if (x + painter.width <= size.width + 2) {
+          painter.paint(canvas, Offset(x, 0));
+          lastRight = x + painter.width;
+          lastMonth = month;
+        }
       }
     }
 
-    return SizedBox(
-      width: totalWidth,
-      height: 14,
-      child: Stack(clipBehavior: Clip.none, children: labels),
-    );
+    // 2. Draw all tiles in a single pass.
+    for (var w = 0; w < weeks; w++) {
+      final weekStart = firstWeekStart.addDays(w * 7);
+      final left = w * step;
+
+      for (var d = 0; d < 7; d++) {
+        final date = weekStart.addDays(d);
+        final top = topOffset + d * step;
+        final rect = Rect.fromLTWH(left, top, tileSize, tileSize);
+        final rrect = RRect.fromRectAndRadius(rect, radius);
+
+        final isFuture = date.isAfter(today);
+        final isToday = date == today;
+        final level = intensityByDate[date];
+
+        if (isFuture) {
+          canvas.drawRRect(rrect, futurePaint);
+        } else if (level != null) {
+          canvas.drawRRect(rrect, completedPaints[level]);
+        } else {
+          final paint = frequency.isScheduledOn(date)
+              ? scheduledEmptyPaint
+              : unscheduledEmptyPaint;
+          canvas.drawRRect(rrect, paint);
+        }
+
+        if (isToday && level == null) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(rect.deflate(0.6), radius),
+            todayRingPaint,
+          );
+        }
+      }
+    }
   }
-}
 
-class _HeatmapTile extends StatelessWidget {
-  const _HeatmapTile({
-    required this.date,
-    required this.today,
-    required this.isCompleted,
-    required this.isScheduled,
-    required this.habitColor,
-    required this.tokens,
-    required this.size,
-    required this.onTap,
-  });
+  /// Blends [habitColor] smoothly toward dark/light base for crisp color steps.
+  Color _shadedColor(double factor) {
+    final base = isDark ? const Color(0xFF0A0A0D) : const Color(0xFFFFFFFF);
+    return Color.lerp(base, habitColor, factor) ?? habitColor;
+  }
 
-  final CalendarDate date;
-  final CalendarDate today;
-  final bool isCompleted;
-  final bool isScheduled;
-  final Color habitColor;
-  final TsigoColors tokens;
-  final double size;
-  final ValueChanged<CalendarDate>? onTap;
+  /// Assigns a gradation index (`0..3`) to each completed date based on its
+  /// local streak density (how many completions occurred in the 7-day window
+  /// ending on that date). Dense consistent weeks glow brightest!
+  Map<CalendarDate, int> _computeGradationLevels() {
+    if (completedDates.isEmpty) return const <CalendarDate, int>{};
 
-  @override
-  Widget build(BuildContext context) {
-    final isFuture = date.isAfter(today);
-    final isToday = date == today;
+    final totalDays = weeks * 7;
+    final levels = <CalendarDate, int>{};
 
-    final Color fillColor;
-    if (isFuture) {
-      fillColor = tokens.futureTile;
-    } else if (isCompleted) {
-      fillColor = habitColor;
-    } else if (!isScheduled) {
-      fillColor = tokens.emptyTile.withValues(alpha: 0.45);
-    } else {
-      fillColor = tokens.emptyTile;
+    for (var offset = 0; offset < totalDays; offset++) {
+      final date = firstWeekStart.addDays(offset);
+      if (!completedDates.contains(date)) continue;
+
+      var nearby = 0;
+      for (var back = 0; back < 7; back++) {
+        if (completedDates.contains(date.subtractDays(back))) {
+          nearby++;
+        }
+      }
+
+      final int level;
+      if (nearby >= 5) {
+        level = 3; // Full luminous glow
+      } else if (nearby >= 3) {
+        level = 2; // Bright
+      } else if (nearby >= 2) {
+        level = 1; // Medium
+      } else {
+        level = 0; // Deep accent (isolated day)
+      }
+      levels[date] = level;
     }
 
-    final tile = Tooltip(
-      message: date.toIsoString(),
-      waitDuration: const Duration(milliseconds: 500),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOut,
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: fillColor,
-          borderRadius: BorderRadius.circular(size * 0.28),
-          border: isToday
-              ? Border.all(
-                  color: isCompleted
-                      ? Theme.of(context).colorScheme.onSurface
-                      : habitColor.withValues(alpha: 0.85),
-                  width: 1.4,
-                )
-              : null,
-        ),
-      ),
-    );
+    return levels;
+  }
 
-    if (onTap == null || isFuture) return tile;
-
-    return GestureDetector(onTap: () => onTap!(date), child: tile);
+  @override
+  bool shouldRepaint(_HeatmapPainter oldDelegate) {
+    return oldDelegate.completedDates != completedDates ||
+        oldDelegate.habitColor != habitColor ||
+        oldDelegate.today != today ||
+        oldDelegate.weeks != weeks ||
+        oldDelegate.isDark != isDark ||
+        oldDelegate.frequency != frequency;
   }
 }

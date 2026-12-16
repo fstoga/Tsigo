@@ -110,23 +110,27 @@ void main() {
       },
     );
 
-    test('calculates 30-day completion rate capped by creation date', () {
-      // Created 4 days ago (Dec 13..16 = 4 days total), completed 2 days -> 50%
+    test('calculates 30-day completion rate across full 30-day window', () {
+      // Completed 6 out of the last 30 calendar days -> 20% (even if created recently).
       final habit = _makeHabit(
         frequency: const DailyFrequency(),
-        createdAt: CalendarDate(2026, 12, 13),
+        createdAt: CalendarDate(2026, 12, 16),
       );
 
       final stats = HabitStatsCalculator.calculate(
         habit: habit,
         completedDates: {
+          CalendarDate(2026, 12, 11),
+          CalendarDate(2026, 12, 12),
           CalendarDate(2026, 12, 13),
+          CalendarDate(2026, 12, 14),
           CalendarDate(2026, 12, 15),
+          CalendarDate(2026, 12, 16),
         },
         today: today,
       );
 
-      expect(stats.completionRate30Days, closeTo(0.5, 0.001));
+      expect(stats.completionRate30Days, closeTo(6 / 30, 0.001));
     });
   });
 

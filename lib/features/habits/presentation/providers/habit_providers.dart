@@ -172,7 +172,7 @@ final class HabitActions {
             ? 'Antes de dormir, sin pantallas'
             : 'Before bed, screen-free',
         iconKey: 'book',
-        colorValue: 0xFF4ADE80,
+        colorValue: 0xFFA3E635,
         frequency: const DailyFrequency(),
         createdAt: created,
         sortOrder: 0,

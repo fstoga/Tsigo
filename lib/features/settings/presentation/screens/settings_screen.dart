@@ -8,6 +8,7 @@ import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
 import 'package:tsigo/core/security/password_policy.dart';
 import 'package:tsigo/core/settings/app_settings.dart';
+import 'package:tsigo/core/widgets/ios_segmented_control.dart';
 import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
 
@@ -380,41 +381,27 @@ class SettingsScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<ThemeMode>(
-                          showSelectedIcon: false,
-                          segments: [
-                            ButtonSegment<ThemeMode>(
-                              value: ThemeMode.dark,
-                              icon: const Icon(
-                                Icons.dark_mode_outlined,
-                                size: 16,
-                              ),
-                              label: Text(strings.themeDark),
-                            ),
-                            ButtonSegment<ThemeMode>(
-                              value: ThemeMode.light,
-                              icon: const Icon(
-                                Icons.light_mode_outlined,
-                                size: 16,
-                              ),
-                              label: Text(strings.themeLight),
-                            ),
-                            ButtonSegment<ThemeMode>(
-                              value: ThemeMode.system,
-                              icon: const Icon(
-                                Icons.brightness_auto_outlined,
-                                size: 16,
-                              ),
-                              label: Text(strings.themeSystem),
-                            ),
-                          ],
-                          selected: <ThemeMode>{settings.themeMode},
-                          onSelectionChanged: (sel) => unawaited(
-                            settingsNotifier.setThemeMode(sel.first),
+                      IosSegmentedControl<ThemeMode>(
+                        segments: [
+                          IosSegment<ThemeMode>(
+                            value: ThemeMode.dark,
+                            icon: Icons.dark_mode_outlined,
+                            label: strings.themeDark,
                           ),
-                        ),
+                          IosSegment<ThemeMode>(
+                            value: ThemeMode.light,
+                            icon: Icons.light_mode_outlined,
+                            label: strings.themeLight,
+                          ),
+                          IosSegment<ThemeMode>(
+                            value: ThemeMode.system,
+                            icon: Icons.brightness_auto_outlined,
+                            label: strings.themeSystem,
+                          ),
+                        ],
+                        selected: settings.themeMode,
+                        onChanged: (mode) =>
+                            unawaited(settingsNotifier.setThemeMode(mode)),
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -426,29 +413,24 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<AppLanguage>(
-                          showSelectedIcon: false,
-                          segments: [
-                            ButtonSegment<AppLanguage>(
-                              value: AppLanguage.system,
-                              label: Text(strings.languageSystem),
-                            ),
-                            const ButtonSegment<AppLanguage>(
-                              value: AppLanguage.es,
-                              label: Text('Español'),
-                            ),
-                            const ButtonSegment<AppLanguage>(
-                              value: AppLanguage.en,
-                              label: Text('English'),
-                            ),
-                          ],
-                          selected: <AppLanguage>{settings.language},
-                          onSelectionChanged: (sel) => unawaited(
-                            settingsNotifier.setLanguage(sel.first),
+                      IosSegmentedControl<AppLanguage>(
+                        segments: [
+                          IosSegment<AppLanguage>(
+                            value: AppLanguage.system,
+                            label: strings.languageSystem,
                           ),
-                        ),
+                          const IosSegment<AppLanguage>(
+                            value: AppLanguage.es,
+                            label: 'Español',
+                          ),
+                          const IosSegment<AppLanguage>(
+                            value: AppLanguage.en,
+                            label: 'English',
+                          ),
+                        ],
+                        selected: settings.language,
+                        onChanged: (lang) =>
+                            unawaited(settingsNotifier.setLanguage(lang)),
                       ),
                     ],
                   ),
@@ -478,17 +460,90 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 20),
+              _SectionTitle(title: strings.connectedAppsSection),
               Card(
-                child: ListTile(
-                  leading: Icon(
-                    Icons.calendar_month_rounded,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  title: Text(strings.googleCalendarTitle),
-                  subtitle: Text(
-                    strings.googleCalendarActiveSubtitle,
-                    style: TextStyle(fontSize: 12, color: tokens.mutedText),
-                  ),
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      secondary: const Icon(
+                        Icons.calendar_month_rounded,
+                        color: Color(0xFF1AC8FF),
+                      ),
+                      title: const Text('Google Calendar'),
+                      subtitle: Text(
+                        strings.googleCalendarDesc,
+                        style: TextStyle(fontSize: 12, color: tokens.mutedText),
+                      ),
+                      value: settings.enabledIntegrations.contains(
+                        AppIntegration.googleCalendar,
+                      ),
+                      onChanged: (_) => unawaited(
+                        settingsNotifier.toggleIntegration(
+                          AppIntegration.googleCalendar,
+                        ),
+                      ),
+                    ),
+                    Divider(height: 1, color: tokens.cardBorder),
+                    SwitchListTile(
+                      secondary: const Icon(
+                        Icons.event_available_rounded,
+                        color: Color(0xFFFF5A6E),
+                      ),
+                      title: const Text('Apple Calendar (.ics)'),
+                      subtitle: Text(
+                        strings.appleCalendarDesc,
+                        style: TextStyle(fontSize: 12, color: tokens.mutedText),
+                      ),
+                      value: settings.enabledIntegrations.contains(
+                        AppIntegration.appleCalendar,
+                      ),
+                      onChanged: (_) => unawaited(
+                        settingsNotifier.toggleIntegration(
+                          AppIntegration.appleCalendar,
+                        ),
+                      ),
+                    ),
+                    Divider(height: 1, color: tokens.cardBorder),
+                    SwitchListTile(
+                      secondary: const Icon(
+                        Icons.description_outlined,
+                        color: Color(0xFFF5B800),
+                      ),
+                      title: Text('Notion (${strings.badgeSoon})'),
+                      subtitle: Text(
+                        strings.notionDesc,
+                        style: TextStyle(fontSize: 12, color: tokens.mutedText),
+                      ),
+                      value: settings.enabledIntegrations.contains(
+                        AppIntegration.notion,
+                      ),
+                      onChanged: (_) => unawaited(
+                        settingsNotifier.toggleIntegration(
+                          AppIntegration.notion,
+                        ),
+                      ),
+                    ),
+                    Divider(height: 1, color: tokens.cardBorder),
+                    SwitchListTile(
+                      secondary: const Icon(
+                        Icons.tag_rounded,
+                        color: Color(0xFF9D7BFF),
+                      ),
+                      title: Text('Slack (${strings.badgeSoon})'),
+                      subtitle: Text(
+                        strings.slackDesc,
+                        style: TextStyle(fontSize: 12, color: tokens.mutedText),
+                      ),
+                      value: settings.enabledIntegrations.contains(
+                        AppIntegration.slack,
+                      ),
+                      onChanged: (_) => unawaited(
+                        settingsNotifier.toggleIntegration(
+                          AppIntegration.slack,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

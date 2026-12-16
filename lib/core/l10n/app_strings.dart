@@ -33,12 +33,11 @@ final class AppStrings {
       isSpanish ? 'Crear mi primer hábito' : 'Create my first habit';
   String get loadSampleHabits =>
       isSpanish ? 'Cargar hábitos de ejemplo' : 'Load sample habits';
-  String get emptyTitle => isSpanish
-      ? 'Empezá a construir tus hábitos'
-      : 'Start building your habits';
+  String get emptyTitle =>
+      isSpanish ? 'Tus hábitos, en un vistazo' : 'Your habits, at a glance';
   String get emptySubtitle => isSpanish
-      ? 'Creá un hábito personalizado o cargá ejemplos para explorar las grillas y rachas al instante.'
-      : 'Create a custom habit or load sample data to explore heatmaps and streaks right away.';
+      ? 'Simple, rápido y sin distracciones. Creá tu primer hábito para empezar.'
+      : 'Simple, fast, and distraction-free. Create your first habit to begin.';
   String get showArchived => isSpanish ? 'Ver archivados' : 'Show archived';
   String get hideArchived => isSpanish ? 'Ocultar archivados' : 'Hide archived';
   String get archivedBadge => isSpanish ? 'Archivado' : 'Archived';
@@ -48,6 +47,13 @@ final class AppStrings {
   String get markToday => isSpanish ? 'Marcar hoy' : 'Mark today';
   String completedTodaySummary(int done, int total) =>
       isSpanish ? '$done de $total hoy' : '$done of $total today';
+  String get last5Days => isSpanish ? 'Últimos 5 días' : 'Last 5 days';
+  String get gridViewTooltip => isSpanish ? 'Vista de grillas' : 'Heatmap view';
+  String get quickViewTooltip =>
+      isSpanish ? 'Vista rápida (5 días)' : 'Quick 5-day view';
+  String habitsCountLabel(int count) => isSpanish
+      ? '$count ${count == 1 ? 'HÁBITO' : 'HÁBITOS'}'
+      : '$count ${count == 1 ? 'HABIT' : 'HABITS'}';
 
   // Frequency labels
   String get daily => isSpanish ? 'Diario' : 'Daily';
@@ -216,6 +222,44 @@ final class AppStrings {
       isSpanish ? '2FA activado correctamente' : '2FA enabled successfully';
   String get twoFactorDisabled =>
       isSpanish ? '2FA desactivado' : '2FA disabled';
+
+  // Onboarding (Sign-in + Integrations)
+  String get onboardingWelcomeTitle =>
+      isSpanish ? 'Bienvenido a Tsigo' : 'Welcome to Tsigo';
+  String get onboardingWelcomeSubtitle => isSpanish
+      ? 'Iniciá sesión para sincronizar tus hábitos entre tu iPhone y tu PC.'
+      : 'Sign in to sync your habits across your iPhone and PC.';
+  String get continueLocalMode => isSpanish
+      ? 'Continuar sin cuenta (modo local)'
+      : 'Continue without account (local)';
+  String get startLocalMode =>
+      isSpanish ? 'Empezar en modo local' : 'Start in local mode';
+  String get cloudSetupHint => isSpanish
+      ? 'La sincronización en la nube con Google/Email se activa al configurar Supabase.'
+      : 'Cloud sync with Google/Email activates once Supabase is configured.';
+  String get onboardingSyncTitle =>
+      isSpanish ? 'Conectá tus apps' : 'Connect your apps';
+  String get onboardingSyncSubtitle => isSpanish
+      ? 'Elegí con qué herramientas querés sincronizar tus rutinas. Podés cambiarlo en Ajustes.'
+      : 'Choose which tools to sync your routines with. You can change this anytime in Settings.';
+  String get badgeReady => isSpanish ? 'Listo' : 'Ready';
+  String get badgeSoon => isSpanish ? 'Próximamente' : 'Soon';
+  String get googleCalendarDesc => isSpanish
+      ? 'Bloques recurrentes en tu calendario (sin guardar tokens)'
+      : 'Recurring calendar blocks (zero tokens stored)';
+  String get appleCalendarDesc => isSpanish
+      ? 'Eventos .ics compatibles con iPhone y Mac'
+      : '.ics events compatible with iPhone & Mac';
+  String get notionDesc => isSpanish
+      ? 'Sincronizar tus hábitos con tu workspace de Notion'
+      : 'Sync habits into your Notion workspace';
+  String get slackDesc => isSpanish
+      ? 'Recordatorios rápidos y resumen semanal en Slack'
+      : 'Quick reminders and weekly digest in Slack';
+  String get getStarted => isSpanish ? 'Empezar' : 'Get started';
+  String get skipForNow => isSpanish ? 'Omitir por ahora' : 'Skip for now';
+  String get connectedAppsSection =>
+      isSpanish ? 'Integraciones' : 'Integrations';
 
   // Weekday & Month names (ISO: 1 = Monday .. 7 = Sunday)
   String shortWeekday(int isoWeekday) {

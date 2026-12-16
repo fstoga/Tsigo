@@ -7,8 +7,8 @@ import 'package:tsigo/features/habits/presentation/constants/habit_visuals.dart'
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
 import 'package:tsigo/features/habits/presentation/widgets/habit_heatmap.dart';
 
-/// Main habit card featuring icon badge, streak pill, one-tap today toggle,
-/// and a 4-month (18-week) contribution heatmap.
+/// iOS-inspired habit card with subtle ambient color tint, crisp typography,
+/// one-tap today squircle button, and a dense color-tinted heatmap.
 class HabitCard extends StatelessWidget {
   const HabitCard({
     super.key,
@@ -30,161 +30,197 @@ class HabitCard extends StatelessWidget {
     final habit = item.habit;
     final stats = item.stats;
     final tokens = context.tsigoColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final habitColor = Color(habit.colorValue);
     final isDone = stats.isCompletedToday;
+    final subtitle = habit.description.isNotEmpty
+        ? habit.description
+        : strings.describeFrequency(habit.frequency);
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpenDetail,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: habitColor.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: habitColor.withValues(alpha: 0.28),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: isDark
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: <Color>[
+                  Color.alphaBlend(
+                    habitColor.withValues(alpha: 0.13),
+                    const Color(0xFF0E0E11),
+                  ),
+                  Color.alphaBlend(
+                    habitColor.withValues(alpha: 0.045),
+                    const Color(0xFF0C0C0F),
+                  ),
+                ],
+              )
+            : null,
+        color: isDark ? null : tokens.card,
+        border: Border.all(
+          color: isDark
+              ? habitColor.withValues(alpha: 0.22)
+              : tokens.cardBorder,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpenDetail,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(15, 14, 15, 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: habitColor.withValues(
+                          alpha: isDark ? 0.18 : 0.14,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        HabitVisuals.iconFor(habit.iconKey),
+                        color: habitColor,
+                        size: 21,
                       ),
                     ),
-                    child: Icon(
-                      HabitVisuals.iconFor(habit.iconKey),
-                      color: habitColor,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                habit.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.2,
-                                ),
-                              ),
-                            ),
-                            if (habit.isArchived) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: tokens.emptyTile,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
                                 child: Text(
-                                  strings.archivedBadge,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: tokens.mutedText,
+                                  habit.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.3,
                                   ),
                                 ),
                               ),
+                              if (habit.isArchived) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: tokens.subtlePill,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    strings.archivedBadge,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: tokens.mutedText,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              strings.describeFrequency(habit.frequency),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: tokens.mutedText,
-                              ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: tokens.mutedText,
+                              letterSpacing: -0.1,
                             ),
-                            if (stats.currentStreak > 0)
-                              _MetaPill(
-                                icon: Icons.local_fire_department_rounded,
-                                label: strings.streakLabel(
-                                  stats.currentStreak,
-                                  stats.streakUnit,
-                                ),
-                                color: habitColor,
-                              ),
-                            if (habit.frequency case WeeklyGoalFrequency(
-                              :final timesPerWeek,
-                            ))
-                              _MetaPill(
-                                icon: Icons.flag_rounded,
-                                label: strings.weeklyProgress(
-                                  stats.completionsThisWeek,
-                                  timesPerWeek,
-                                ),
-                                color: tokens.mutedText,
-                              ),
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Tooltip(
-                    message: isDone ? strings.doneToday : strings.markToday,
-                    child: InkWell(
-                      key: Key('toggle-today-${habit.id}'),
-                      onTap: onToggleToday,
-                      borderRadius: BorderRadius.circular(13),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOut,
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: isDone
-                              ? habitColor
-                              : habitColor.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(
+                    const SizedBox(width: 10),
+                    Tooltip(
+                      message: isDone ? strings.doneToday : strings.markToday,
+                      child: GestureDetector(
+                        key: Key('toggle-today-${habit.id}'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onToggleToday,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 170),
+                          curve: Curves.easeOut,
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
                             color: isDone
                                 ? habitColor
-                                : habitColor.withValues(alpha: 0.35),
-                            width: 1.5,
+                                : habitColor.withValues(
+                                    alpha: isDark ? 0.16 : 0.14,
+                                  ),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        ),
-                        child: Icon(
-                          Icons.check_rounded,
-                          size: 22,
-                          color: isDone
-                              ? _contrastOn(habitColor)
-                              : habitColor.withValues(alpha: 0.7),
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: 20,
+                            color: isDone
+                                ? _contrastOn(habitColor)
+                                : habitColor.withValues(alpha: 0.75),
+                          ),
                         ),
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                HabitHeatmap(
+                  completedDates: item.completedDates,
+                  habitColor: habitColor,
+                  frequency: habit.frequency,
+                  today: today,
+                  strings: strings,
+                ),
+                if (stats.currentStreak > 0 ||
+                    habit.frequency is WeeklyGoalFrequency) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (stats.currentStreak > 0)
+                        _BottomPill(
+                          icon: Icons.local_fire_department_rounded,
+                          label: strings.streakLabel(
+                            stats.currentStreak,
+                            stats.streakUnit,
+                          ),
+                          color: habitColor,
+                          isDark: isDark,
+                        ),
+                      if (habit.frequency case WeeklyGoalFrequency(
+                        :final timesPerWeek,
+                      ))
+                        _BottomPill(
+                          icon: Icons.flag_rounded,
+                          label: strings.weeklyProgress(
+                            stats.completionsThisWeek,
+                            timesPerWeek,
+                          ),
+                          color: tokens.mutedText,
+                          isDark: isDark,
+                        ),
+                    ],
                   ),
                 ],
-              ),
-              const SizedBox(height: 14),
-              HabitHeatmap(
-                completedDates: item.completedDates,
-                habitColor: habitColor,
-                frequency: habit.frequency,
-                today: today,
-                strings: strings,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -193,38 +229,48 @@ class HabitCard extends StatelessWidget {
 
   static Color _contrastOn(Color color) {
     return color.computeLuminance() > 0.45
-        ? const Color(0xFF0B0E14)
+        ? const Color(0xFF0A0A0C)
         : Colors.white;
   }
 }
 
-class _MetaPill extends StatelessWidget {
-  const _MetaPill({
+class _BottomPill extends StatelessWidget {
+  const _BottomPill({
     required this.icon,
     required this.label,
     required this.color,
+    required this.isDark,
   });
 
   final IconData icon;
   final String label;
   final Color color;
+  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 13, color: color),
-        const SizedBox(width: 2),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: color,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.14 : 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: color,
+              letterSpacing: -0.1,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

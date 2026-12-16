@@ -233,14 +233,12 @@ abstract final class HabitStatsCalculator {
     required Set<CalendarDate> completedDates,
     required CalendarDate today,
   }) {
-    if (habit.createdAt.isAfter(today)) return 0;
+    // Always evaluate the literal last 30 calendar days (today - 29 .. today)
+    // so backfilled completions or newly created habits show an honest 30-day
+    // consistency rate instead of a misleading 100%.
+    final windowStart = today.subtractDays(29);
+    const windowDays = 30;
 
-    final thirtyDaysAgo = today.subtractDays(29);
-    final windowStart = habit.createdAt.isAfter(thirtyDaysAgo)
-        ? habit.createdAt
-        : thirtyDaysAgo;
-
-    final windowDays = today.daysSince(windowStart) + 1;
     final completedInWindow = completedDates
         .where((date) => !date.isBefore(windowStart) && !date.isAfter(today))
         .length;

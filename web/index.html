@@ -45,16 +45,76 @@
 
   <title>Tsigo — Habit Tracker</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: #000000;
+      color: #FFFFFF;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tsigo-splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background-color: #000000;
+    }
+    .tsigo-mark {
+      width: 52px;
+      height: 52px;
+      padding: 9px;
+      box-sizing: border-box;
+      border-radius: 14px;
+      background: #16161A;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 4px;
+      animation: tsigo-pulse 1.6s ease-in-out infinite;
+    }
+    .tsigo-mark span {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 3px;
+    }
+    .tsigo-wordmark {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: rgba(255, 255, 255, 0.88);
+    }
+    @keyframes tsigo-pulse {
+      0%, 100% { opacity: 0.65; transform: scale(0.97); }
+      50% { opacity: 1; transform: scale(1); }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div class="tsigo-splash" aria-label="Loading Tsigo">
+    <div class="tsigo-mark">
+      <span style="background:#A3E635"></span>
+      <span style="background:#84CC16"></span>
+      <span style="background:#4D7C0F"></span>
+      <span style="background:#38BDF8"></span>
+      <span style="background:#0EA5E9"></span>
+      <span style="background:#38BDF8"></span>
+      <span style="background:#A78BFA"></span>
+      <span style="background:#8B5CF6"></span>
+      <span style="background:#FB7185"></span>
+    </div>
+    <div class="tsigo-wordmark">Tsigo</div>
+  </div>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -12,33 +12,69 @@ final sharedPreferencesProvider = Provider<SharedPreferences>(
   ),
 );
 
-/// Manages persisted user preferences (theme mode and UI language).
+/// Manages persisted user preferences (theme, language, onboarding, and
+/// selected external integrations).
 final class SettingsNotifier extends Notifier<AppSettings> {
-  static const String _themeKey = 'tsigo_theme_mode';
-  static const String _languageKey = 'tsigo_language';
+  static const String themeKey = 'tsigo_theme_mode';
+  static const String languageKey = 'tsigo_language';
+  static const String onboardingKey = 'tsigo_onboarding_done';
+  static const String integrationsKey = 'tsigo_integrations';
 
   @override
   AppSettings build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final themeName = prefs.getString(_themeKey);
-    final languageName = prefs.getString(_languageKey);
+    final themeName = prefs.getString(themeKey);
+    final languageName = prefs.getString(languageKey);
+    final onboardingDone = prefs.getBool(onboardingKey) ?? false;
+    final storedIntegrations = prefs.getStringList(integrationsKey);
 
     return AppSettings(
       themeMode: _parseThemeMode(themeName),
       language: _parseLanguage(languageName),
+      onboardingCompleted: onboardingDone,
+      enabledIntegrations: storedIntegrations == null
+          ? const <AppIntegration>{AppIntegration.googleCalendar}
+          : _parseIntegrations(storedIntegrations),
     );
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
     state = state.copyWith(themeMode: mode);
-    await ref.read(sharedPreferencesProvider).setString(_themeKey, mode.name);
+    await ref.read(sharedPreferencesProvider).setString(themeKey, mode.name);
   }
 
   Future<void> setLanguage(AppLanguage language) async {
     state = state.copyWith(language: language);
     await ref
         .read(sharedPreferencesProvider)
-        .setString(_languageKey, language.name);
+        .setString(languageKey, language.name);
+  }
+
+  Future<void> toggleIntegration(AppIntegration integration) async {
+    final next = Set<AppIntegration>.of(state.enabledIntegrations);
+    if (!next.add(integration)) {
+      next.remove(integration);
+    }
+    state = state.copyWith(enabledIntegrations: Set.unmodifiable(next));
+    await ref
+        .read(sharedPreferencesProvider)
+        .setStringList(integrationsKey, next.map((e) => e.name).toList());
+  }
+
+  Future<void> completeOnboarding({
+    Set<AppIntegration>? selectedIntegrations,
+  }) async {
+    final nextIntegrations = selectedIntegrations ?? state.enabledIntegrations;
+    state = state.copyWith(
+      onboardingCompleted: true,
+      enabledIntegrations: Set.unmodifiable(nextIntegrations),
+    );
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(onboardingKey, true);
+    await prefs.setStringList(
+      integrationsKey,
+      nextIntegrations.map((e) => e.name).toList(),
+    );
   }
 
   static ThemeMode _parseThemeMode(String? value) {
@@ -55,6 +91,16 @@ final class SettingsNotifier extends Notifier<AppSettings> {
       'en' => AppLanguage.en,
       _ => AppLanguage.system,
     };
+  }
+
+  static Set<AppIntegration> _parseIntegrations(List<String> names) {
+    final byName = <String, AppIntegration>{
+      for (final item in AppIntegration.values) item.name: item,
+    };
+    return Set<AppIntegration>.unmodifiable({
+      for (final name in names)
+        if (byName[name] != null) byName[name]!,
+    });
   }
 }
 

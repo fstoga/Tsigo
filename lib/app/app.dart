@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/features/habits/presentation/screens/habits_screen.dart';
+import 'package:tsigo/features/onboarding/presentation/screens/onboarding_screen.dart';
 
 /// Root widget of the Tsigo application.
 class TsigoApp extends ConsumerWidget {
@@ -18,7 +19,9 @@ class TsigoApp extends ConsumerWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: settings.themeMode,
-      home: const HabitsScreen(),
+      home: settings.onboardingCompleted
+          ? const HabitsScreen()
+          : const OnboardingScreen(),
     );
   }
 }

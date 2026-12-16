@@ -247,7 +247,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                         today: today,
                         strings: strings,
                         weeks: 52,
-                        showLabels: true,
+                        showWeekdayLabels: true,
                       ),
                     ],
                   ),
