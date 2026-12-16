@@ -1,19 +1,23 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/features/habits/presentation/screens/habits_screen.dart';
 
 /// Root widget of the Tsigo application.
-class TsigoApp extends StatelessWidget {
+class TsigoApp extends ConsumerWidget {
   const TsigoApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(appSettingsProvider);
+
     return MaterialApp(
       title: 'Tsigo',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      themeMode: settings.themeMode,
       home: const HabitsScreen(),
     );
   }

@@ -1,0 +1,77 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tsigo/core/config/supabase_config.dart';
+
+/// Exposes the initialized [SupabaseClient] when [SupabaseConfig.isConfigured]
+/// is true, or `null` when running in local/guest mode.
+final supabaseClientProvider = Provider<SupabaseClient?>((ref) {
+  if (!SupabaseConfig.isConfigured) return null;
+  return Supabase.instance.client;
+});
+
+/// Emits the authenticated Supabase [User] whenever auth state changes.
+final authUserProvider = StreamProvider<User?>((ref) async* {
+  final client = ref.watch(supabaseClientProvider);
+  if (client == null) {
+    yield null;
+    return;
+  }
+
+  yield client.auth.currentUser;
+  await for (final event in client.auth.onAuthStateChange) {
+    yield event.session?.user;
+  }
+});
+
+/// Encapsulates Supabase authentication operations (Google OAuth & Email).
+final class AuthActions {
+  const AuthActions(this._client);
+
+  final SupabaseClient? _client;
+
+  bool get isCloudAvailable => _client != null;
+
+  Future<void> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final client = _requireClient();
+    await client.auth.signInWithPassword(email: email, password: password);
+  }
+
+  Future<void> signUpWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final client = _requireClient();
+    await client.auth.signUp(email: email, password: password);
+  }
+
+  Future<void> signInWithGoogle() async {
+    final client = _requireClient();
+    await client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: SupabaseConfig.redirectUrl.isEmpty
+          ? null
+          : SupabaseConfig.redirectUrl,
+    );
+  }
+
+  Future<void> signOut() async {
+    final client = _client;
+    if (client == null) return;
+    await client.auth.signOut();
+  }
+
+  SupabaseClient _requireClient() {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Supabase is not configured.');
+    }
+    return client;
+  }
+}
+
+final authActionsProvider = Provider<AuthActions>((ref) {
+  return AuthActions(ref.watch(supabaseClientProvider));
+});
