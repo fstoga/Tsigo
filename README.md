@@ -1,2 +1,142 @@
 # Tsigo
-Habit tracker gratuito | Proyecto personal
+
+[![CI](https://github.com/fstoga/Tsigo/actions/workflows/ci.yml/badge.svg)](https://github.com/fstoga/Tsigo/actions/workflows/ci.yml)
+![Flutter](https://img.shields.io/badge/Flutter-Multiplataforma-02569B?logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3ECF8E?logo=supabase&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-8B5CF6)
+
+**Tsigo** es un *habit tracker* gratuito, minimalista y multiplataforma (**Web PWA para iPhone/navegador, Windows y Android**), diseñado para registrar constancia diaria en segundos mediante grillas de actividad (*heatmaps*) de alto contraste, rachas inteligentes y sincronización en la nube.
+
+---
+
+## ✨ Funcionalidades principales
+
+- **Sin paywalls ni límites de hábitos:** creá todos los hábitos que necesites con color e ícono personalizado.
+- **Heatmaps de alto rendimiento (`CustomPainter`):** grilla por semanas ISO con **gradualidad de color por densidad de racha** (4 niveles de luminosidad), vista de 26 semanas en tarjeta y vista anual de 52 semanas en detalle.
+- **Dos modos de visualización en la pantalla principal:**
+  - **Tarjetas con Heatmaps** (tinte ambiental por hábito + botón rápido de hoy).
+  - **Vista rápida de últimos 5 días** (matriz compacta para marcar toda tu rutina en segundos).
+- **3 tipos de frecuencia con rachas inteligentes:**
+  - **Diario** (con período de gracia durante el día actual).
+  - **Días específicos** (ej. Lun/Mié/Vie — los días libres nunca rompen la racha).
+  - **Meta semanal** (ej. 3 veces/semana — racha medida en semanas consecutivas).
+- **Calendario mensual interactivo:** tocá cualquier día pasado o actual para registrar o corregir completados.
+- **Sincronización en la nube + Modo local:** funciona sin registro en modo local (`SharedPreferences`) y sincroniza en tiempo real entre dispositivos con **Supabase (PostgreSQL + Realtime)** al iniciar sesión.
+- **Agenda en Google Calendar y Apple Calendar (`.ics`):** genera reglas recurrentes estándar **RFC-5545 (`RRULE`)** bajo principio de mínimo privilegio (sin almacenar tokens de Google).
+- **Backup portable JSON:** exportá e importá tu historial completo con validación de esquema (`schemaVersion: 1`).
+- **Interfaz bilingüe (Español / English)** y tema **OLED Dark / Light** con cambio en vivo.
+
+---
+
+## 🏗️ Arquitectura y decisiones de ingeniería
+
+El proyecto aplica **Clean Architecture organizada por features** (*feature-first*) con tipado estricto y reglas de lint exigentes (`analysis_options.yaml`):
+
+```mermaid
+flowchart LR
+    P["Presentation (Flutter + Riverpod)"] --> D["Domain (Dart puro)"]
+    DA["Data (Local / Supabase PostgreSQL)"] --> D
+```
+
+| Concepto aplicado | Implementación en Tsigo |
+| :--- | :--- |
+| **Pureza de dominio** | `domain/` no importa Flutter ni Supabase; usa primitivos (`colorValue`, `iconKey`) y es 100% testeable en aislamiento. |
+| **Value Object (DDD)** | `CalendarDate` encapsula fechas `YYYY-MM-DD` delegando aritmética a UTC para evitar bugs por cambios de horario (DST). |
+| **Algebraic Data Types (Dart 3)** | `sealed class HabitFrequency` garantiza exhaustividad en tiempo de compilación en todos los `switch` de dominio, datos y UI. |
+| **Dependency Inversion & Strategy** | `HabitRepository` permite alternar automáticamente entre `LocalHabitRepository` (invitado) y `SupabaseHabitRepository` (nube) sin cambiar las pantallas. |
+| **Integridad relacional + RLS** | Esquema SQL versionado en [`supabase/migrations/`](supabase/migrations/20261216_001_initial_schema.sql) con clave primaria compuesta `(habit_id, date)`, `ON DELETE CASCADE`, `CHECK` constraints y **Row Level Security (`auth.uid() = user_id`)**. |
+| **Rendimiento UI** | Tanto `TsigoLogo` como `HabitHeatmap` se dibujan con `CustomPainter` + `RepaintBoundary` (1 widget en lugar de 364 por grilla). |
+| **Testing automatizado & CI** | 47 tests unitarios, de integración de datos y de widgets ejecutados automáticamente en [GitHub Actions](.github/workflows/ci.yml). |
+
+---
+
+## 🛡️ Seguridad
+
+Tsigo sigue un enfoque de seguridad pragmática documentado en [`SECURITY.md`](SECURITY.md):
+- **OAuth 2.0 con PKCE** para inicio de sesión con Google (sin almacenar contraseñas).
+- **Política de contraseñas** basada en NIST SP 800-63B + **2FA opcional (TOTP)** en Ajustes.
+- **Row Level Security (RLS)** en PostgreSQL contra accesos cruzados entre usuarios (OWASP API1 / IDOR).
+- **Mínimo privilegio en Google Calendar:** integración vía enlaces oficiales `RRULE` y `.ics` sin guardar tokens de Google.
+- **Security Headers HTTP** configurados en [`vercel.json`](vercel.json) (`HSTS`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
+
+---
+
+## 📂 Estructura del proyecto
+
+```text
+lib/
+├── main.dart                     # Inicialización (SharedPreferences, Supabase PKCE, ProviderScope)
+├── app/                          # Tema OLED/Light, TsigoApp y providers globales
+├── core/                         # CalendarDate, AppStrings (ES/EN), PasswordPolicy, SupabaseConfig
+└── features/
+    ├── auth/                     # Autenticación Supabase y 2FA (TOTP)
+    ├── calendar/                 # Generador RFC-5545 RRULE, Google Calendar URL y .ics
+    ├── habits/
+    │   ├── domain/               # Entidades, HabitFrequency (sealed), HabitStatsCalculator, contrato HabitRepository
+    │   ├── data/                 # Mappers, HabitBackupSerializer, LocalHabitRepository, SupabaseHabitRepository
+    │   └── presentation/         # Riverpod providers, HabitHeatmap (CustomPainter), pantallas y modales
+    ├── onboarding/               # Flujo inicial en 2 pasos (cuenta + integraciones)
+    └── settings/                 # Ajustes, tema, idioma, 2FA, integraciones y backup JSON
+supabase/migrations/              # Migración SQL de PostgreSQL con RLS y Realtime
+test/                             # 47 tests unitarios, de datos y de widgets
+```
+
+---
+
+## 🚀 Cómo ejecutarlo localmente
+
+### Requisitos
+- [Flutter SDK](https://docs.flutter.dev/) (canal `stable`, Dart 3.x)
+
+### 1. Clonar e instalar dependencias
+```bash
+git clone https://github.com/fstoga/Tsigo.git
+cd Tsigo
+flutter pub get
+```
+
+### 2. Ejecutar en modo local (sin configuración extra)
+```bash
+# Web (recomendado para probar rápido o simular iPhone en DevTools)
+flutter run -d web-server --web-port 8080 --release
+
+# Windows Desktop
+flutter run -d windows
+```
+
+### 3. (Opcional) Activar sincronización en la nube con Supabase
+1. Creá un proyecto gratuito en [Supabase](https://supabase.com/) y ejecutá la migración [`supabase/migrations/20261216_001_initial_schema.sql`](supabase/migrations/20261216_001_initial_schema.sql) en el SQL Editor.
+2. Copiá [`env.example.json`](env.example.json) a `env.json` (ignorado por Git) y completá `SUPABASE_URL` y `SUPABASE_ANON_KEY`.
+3. Ejecutá pasando el archivo de entorno:
+   ```bash
+   flutter run -d web-server --web-port 8080 --dart-define-from-file=env.json
+   ```
+
+### 4. Correr verificaciones y tests
+```bash
+dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+```
+
+---
+
+## 🗺️ Roadmap
+
+- [x] Arquitectura Clean Architecture por features + linter estricto
+- [x] Motor de dominio con 3 frecuencias, rachas y 47 tests automatizados
+- [x] Persistencia dual (Local + Supabase PostgreSQL con RLS y Realtime)
+- [x] Interfaz OLED estilo iOS, heatmaps `CustomPainter` con gradualidad y vista rápida de 5 días
+- [x] Integración Google Calendar (`RRULE`) y Apple Calendar (`.ics`)
+- [x] Seguridad: OAuth PKCE, política de contraseñas, 2FA TOTP opcional, `SECURITY.md` y CI
+- [ ] Despliegue Web PWA en producción (Vercel) con capturas en vivo
+- [ ] Integraciones conectadas con Notion y Slack
+- [ ] Releases automatizados de instaladores `.exe` (Windows) y `.apk` (Android)
+
+---
+
+## 👤 Autor
+
+Desarrollado por **Fausto Gabriele** — Estudiante de 5to año de Ingeniería en Sistemas de Información.
+Licenciado bajo [MIT](LICENSE).
