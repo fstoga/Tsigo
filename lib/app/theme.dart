@@ -25,14 +25,14 @@ final class TsigoColors extends ThemeExtension<TsigoColors> {
   final Color accent;
 
   static const TsigoColors dark = TsigoColors(
-    canvas: Color(0xFF000000), // True OLED black
-    card: Color(0xFF121215),
-    cardElevated: Color(0xFF1C1C21),
-    cardBorder: Color(0xFF26262C),
-    emptyTile: Color(0xFF222228),
-    futureTile: Color(0xFF151519),
-    mutedText: Color(0xFF8E8E93), // Apple iOS systemGray
-    subtlePill: Color(0xFF1C1C20),
+    canvas: Color(0xFF171A21), // Soft frosted graphite-slate
+    card: Color(0xFF222631),
+    cardElevated: Color(0xFF2B303D),
+    cardBorder: Color(0xFF343A4A),
+    emptyTile: Color(0xFF2D3240),
+    futureTile: Color(0xFF1C2029),
+    mutedText: Color(0xFF9CA3B2), // Crisp cool slate gray
+    subtlePill: Color(0xFF262B36),
     accent: Color(0xFF8B5CF6), // Crisp iOS-style electric violet
   );
 
@@ -156,7 +156,7 @@ abstract final class AppTheme {
       splashFactory: InkSparkle.splashFactory,
       extensions: <ThemeExtension<Object?>>[tokens],
       appBarTheme: AppBarTheme(
-        backgroundColor: tokens.canvas,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
@@ -170,12 +170,16 @@ abstract final class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: tokens.card,
+        color: isDark ? Colors.white.withValues(alpha: 0.055) : tokens.card,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          side: BorderSide(color: tokens.cardBorder),
+          side: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.10)
+                : tokens.cardBorder,
+          ),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(

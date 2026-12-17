@@ -6,6 +6,7 @@ import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/date/calendar_date.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
+import 'package:tsigo/core/widgets/tsigo_backdrop.dart';
 import 'package:tsigo/features/calendar/presentation/schedule_calendar_dialog.dart';
 import 'package:tsigo/features/habits/domain/entities/habit.dart';
 import 'package:tsigo/features/habits/presentation/constants/habit_visuals.dart';
@@ -98,180 +99,187 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     final habitColor = Color(habit.colorValue);
     final actions = ref.read(habitActionsProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: habitColor.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(
-                HabitVisuals.iconFor(habit.iconKey),
-                color: habitColor,
-                size: 18,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: Text(habit.name, overflow: TextOverflow.ellipsis)),
-          ],
-        ),
-        actions: [
-          IconButton(
-            key: const Key('schedule-calendar-button'),
-            tooltip: strings.googleCalendarTitle,
-            onPressed: () =>
-                unawaited(ScheduleCalendarDialog.show(context, habit: habit)),
-            icon: const Icon(Icons.calendar_month_outlined),
-          ),
-          IconButton(
-            tooltip: strings.edit,
-            onPressed: () =>
-                unawaited(HabitFormDialog.show(context, existingHabit: habit)),
-            icon: const Icon(Icons.edit_outlined),
-          ),
-          IconButton(
-            tooltip: habit.isArchived ? strings.unarchive : strings.archive,
-            onPressed: () => unawaited(
-              actions.setArchived(habit.id, archived: !habit.isArchived),
-            ),
-            icon: Icon(
-              habit.isArchived
-                  ? Icons.unarchive_outlined
-                  : Icons.archive_outlined,
-            ),
-          ),
-          IconButton(
-            tooltip: strings.delete,
-            onPressed: () => unawaited(_confirmDelete(habit, strings)),
-            icon: Icon(
-              Icons.delete_outline_rounded,
-              color: Theme.of(context).colorScheme.error,
-            ),
-          ),
-        ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+    return TsigoBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: Row(
             children: [
-              if (habit.description.isNotEmpty) ...[
-                Text(
-                  habit.description,
-                  style: TextStyle(fontSize: 14, color: tokens.mutedText),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: habitColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(9),
                 ),
-                const SizedBox(height: 16),
-              ],
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final crossCount = constraints.maxWidth > 540 ? 4 : 2;
-                  return GridView.count(
-                    crossAxisCount: crossCount,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: crossCount == 4 ? 1.55 : 2.1,
-                    children: [
-                      _StatCard(
-                        label: strings.currentStreak,
-                        value: strings.streakLabel(
-                          stats.currentStreak,
-                          stats.streakUnit,
-                        ),
-                        icon: Icons.local_fire_department_rounded,
-                        accent: habitColor,
-                      ),
-                      _StatCard(
-                        label: strings.bestStreak,
-                        value: strings.streakLabel(
-                          stats.bestStreak,
-                          stats.streakUnit,
-                        ),
-                        icon: Icons.emoji_events_rounded,
-                        accent: const Color(0xFFFBBF24),
-                      ),
-                      _StatCard(
-                        label: strings.last30Days,
-                        value: '${(stats.completionRate30Days * 100).round()}%',
-                        icon: Icons.show_chart_rounded,
-                        accent: const Color(0xFF38BDF8),
-                      ),
-                      _StatCard(
-                        label: strings.totalCompletions,
-                        value: '${stats.totalCompletions}',
-                        icon: Icons.check_circle_outline_rounded,
-                        accent: const Color(0xFFA78BFA),
-                      ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              strings.annualActivity,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            strings.describeFrequency(habit.frequency),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: tokens.mutedText,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      HabitHeatmap(
-                        completedDates: item.completedDates,
-                        habitColor: habitColor,
-                        frequency: habit.frequency,
-                        today: today,
-                        strings: strings,
-                        weeks: 52,
-                        showWeekdayLabels: true,
-                      ),
-                    ],
-                  ),
+                child: Icon(
+                  HabitVisuals.iconFor(habit.iconKey),
+                  color: habitColor,
+                  size: 18,
                 ),
               ),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: _InteractiveMonthCalendar(
-                    year: _displayYear,
-                    month: _displayMonth,
-                    today: today,
-                    completedDates: item.completedDates,
-                    habitColor: habitColor,
-                    strings: strings,
-                    onPreviousMonth: () => _shiftMonth(-1),
-                    onNextMonth: () => _shiftMonth(1),
-                    onToggleDate: (date) =>
-                        unawaited(actions.toggleCompletion(habit.id, date)),
-                  ),
-                ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(habit.name, overflow: TextOverflow.ellipsis),
               ),
             ],
+          ),
+          actions: [
+            IconButton(
+              key: const Key('schedule-calendar-button'),
+              tooltip: strings.googleCalendarTitle,
+              onPressed: () =>
+                  unawaited(ScheduleCalendarDialog.show(context, habit: habit)),
+              icon: const Icon(Icons.calendar_month_outlined),
+            ),
+            IconButton(
+              tooltip: strings.edit,
+              onPressed: () => unawaited(
+                HabitFormDialog.show(context, existingHabit: habit),
+              ),
+              icon: const Icon(Icons.edit_outlined),
+            ),
+            IconButton(
+              tooltip: habit.isArchived ? strings.unarchive : strings.archive,
+              onPressed: () => unawaited(
+                actions.setArchived(habit.id, archived: !habit.isArchived),
+              ),
+              icon: Icon(
+                habit.isArchived
+                    ? Icons.unarchive_outlined
+                    : Icons.archive_outlined,
+              ),
+            ),
+            IconButton(
+              tooltip: strings.delete,
+              onPressed: () => unawaited(_confirmDelete(habit, strings)),
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ],
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                if (habit.description.isNotEmpty) ...[
+                  Text(
+                    habit.description,
+                    style: TextStyle(fontSize: 14, color: tokens.mutedText),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final crossCount = constraints.maxWidth > 540 ? 4 : 2;
+                    return GridView.count(
+                      crossAxisCount: crossCount,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: crossCount == 4 ? 1.55 : 2.1,
+                      children: [
+                        _StatCard(
+                          label: strings.currentStreak,
+                          value: strings.streakLabel(
+                            stats.currentStreak,
+                            stats.streakUnit,
+                          ),
+                          icon: Icons.local_fire_department_rounded,
+                          accent: habitColor,
+                        ),
+                        _StatCard(
+                          label: strings.bestStreak,
+                          value: strings.streakLabel(
+                            stats.bestStreak,
+                            stats.streakUnit,
+                          ),
+                          icon: Icons.emoji_events_rounded,
+                          accent: const Color(0xFFFBBF24),
+                        ),
+                        _StatCard(
+                          label: strings.last30Days,
+                          value:
+                              '${(stats.completionRate30Days * 100).round()}%',
+                          icon: Icons.show_chart_rounded,
+                          accent: const Color(0xFF38BDF8),
+                        ),
+                        _StatCard(
+                          label: strings.totalCompletions,
+                          value: '${stats.totalCompletions}',
+                          icon: Icons.check_circle_outline_rounded,
+                          accent: const Color(0xFFA78BFA),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                strings.annualActivity,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              strings.describeFrequency(habit.frequency),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: tokens.mutedText,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        HabitHeatmap(
+                          completedDates: item.completedDates,
+                          habitColor: habitColor,
+                          frequency: habit.frequency,
+                          today: today,
+                          strings: strings,
+                          weeks: 52,
+                          showWeekdayLabels: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: _InteractiveMonthCalendar(
+                      year: _displayYear,
+                      month: _displayMonth,
+                      today: today,
+                      completedDates: item.completedDates,
+                      habitColor: habitColor,
+                      strings: strings,
+                      onPreviousMonth: () => _shiftMonth(-1),
+                      onNextMonth: () => _shiftMonth(1),
+                      onToggleDate: (date) =>
+                          unawaited(actions.toggleCompletion(habit.id, date)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

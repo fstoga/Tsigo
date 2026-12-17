@@ -77,6 +77,13 @@ final class SettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
+  /// Re-opens the initial onboarding/sign-in screen (e.g., on sign-out or
+  /// when a guest explicitly taps "Sign in").
+  Future<void> openSignInOnboarding() async {
+    state = state.copyWith(onboardingCompleted: false);
+    await ref.read(sharedPreferencesProvider).setBool(onboardingKey, false);
+  }
+
   static ThemeMode _parseThemeMode(String? value) {
     return switch (value) {
       'light' => ThemeMode.light,

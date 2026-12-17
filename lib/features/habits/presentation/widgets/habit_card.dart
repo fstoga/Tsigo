@@ -46,12 +46,12 @@ class HabitCard extends StatelessWidget {
                 end: Alignment.bottomRight,
                 colors: <Color>[
                   Color.alphaBlend(
-                    habitColor.withValues(alpha: 0.13),
-                    const Color(0xFF0E0E11),
+                    habitColor.withValues(alpha: 0.12),
+                    Colors.white.withValues(alpha: 0.065),
                   ),
                   Color.alphaBlend(
-                    habitColor.withValues(alpha: 0.045),
-                    const Color(0xFF0C0C0F),
+                    habitColor.withValues(alpha: 0.04),
+                    Colors.white.withValues(alpha: 0.035),
                   ),
                 ],
               )
@@ -59,7 +59,10 @@ class HabitCard extends StatelessWidget {
         color: isDark ? null : tokens.card,
         border: Border.all(
           color: isDark
-              ? habitColor.withValues(alpha: 0.22)
+              ? Color.alphaBlend(
+                  habitColor.withValues(alpha: 0.18),
+                  Colors.white.withValues(alpha: 0.10),
+                )
               : tokens.cardBorder,
         ),
       ),

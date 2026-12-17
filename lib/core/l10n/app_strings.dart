@@ -147,6 +147,7 @@ final class AppStrings {
       : 'Sign in to sync your habits in real time between your iPhone (PWA) and PC.';
   String signedInAs(String email) =>
       isSpanish ? 'Conectado como $email' : 'Signed in as $email';
+  String get signInShort => isSpanish ? 'Iniciar sesión' : 'Sign in';
   String get signInWithGoogle =>
       isSpanish ? 'Continuar con Google' : 'Continue with Google';
   String get signInEmail =>
@@ -168,6 +169,39 @@ final class AppStrings {
   String get enterEmailFirst => isSpanish
       ? 'Ingresá tu email primero para recuperar la contraseña'
       : 'Enter your email first to reset your password';
+  String get invalidCredentialsError => isSpanish
+      ? 'Email o contraseña incorrectos'
+      : 'Invalid email or password';
+  String get emailNotConfirmedError => isSpanish
+      ? 'Confirmá tu correo electrónico antes de iniciar sesión'
+      : 'Please confirm your email address before signing in';
+  String get userAlreadyExistsError => isSpanish
+      ? 'Ya existe una cuenta registrada con ese email'
+      : 'An account with this email already exists';
+  String get rateLimitError => isSpanish
+      ? 'Demasiados intentos. Esperá un momento y volvé a probar'
+      : 'Too many attempts. Please wait a moment and try again';
+  String get invalidEmailError => isSpanish
+      ? 'Ingresá un correo electrónico válido'
+      : 'Please enter a valid email address';
+  String get updatePasswordTitle =>
+      isSpanish ? 'Definí tu nueva contraseña' : 'Set your new password';
+  String get updatePasswordSubtitle => isSpanish
+      ? 'Elegí una contraseña segura para proteger tu cuenta de Tsigo.'
+      : 'Choose a strong password to protect your Tsigo account.';
+  String get newPasswordLabel =>
+      isSpanish ? 'Nueva contraseña' : 'New password';
+  String get confirmPasswordLabel =>
+      isSpanish ? 'Confirmar contraseña' : 'Confirm password';
+  String get passwordsDoNotMatch =>
+      isSpanish ? 'Las contraseñas no coinciden' : 'Passwords do not match';
+  String get saveNewPassword =>
+      isSpanish ? 'Guardar nueva contraseña' : 'Save new password';
+  String get passwordUpdatedSuccess => isSpanish
+      ? 'Contraseña actualizada correctamente'
+      : 'Password updated successfully';
+  String get changePassword =>
+      isSpanish ? 'Cambiar contraseña' : 'Change password';
   String get dataAndBackup => isSpanish ? 'Datos y respaldo' : 'Data & backup';
   String get exportJson =>
       isSpanish ? 'Exportar backup JSON' : 'Export JSON backup';

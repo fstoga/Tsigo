@@ -5,9 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
-import 'package:tsigo/core/security/password_policy.dart';
 import 'package:tsigo/core/settings/app_settings.dart';
+import 'package:tsigo/core/widgets/tsigo_backdrop.dart';
 import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
+import 'package:tsigo/features/auth/presentation/widgets/email_auth_dialog.dart';
 import 'package:tsigo/features/habits/presentation/widgets/tsigo_logo.dart';
 
 /// Fast, minimalist 2-step iOS onboarding flow:
@@ -38,15 +39,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         );
   }
 
-  Future<void> _showEmailModal(AppStrings strings, {required bool isSignUp}) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) => _OnboardingEmailDialog(
-        strings: strings,
-        isSignUp: isSignUp,
-        onSuccess: _goToIntegrations,
-      ),
+  Future<void> _showEmailModal(
+    AppStrings strings, {
+    required bool isSignUp,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final outcome = await EmailAuthDialog.show(
+      context,
+      strings: strings,
+      isSignUp: isSignUp,
     );
+    if (!mounted) return;
+    switch (outcome) {
+      case EmailAuthOutcome.signedIn:
+        messenger.showSnackBar(
+          SnackBar(content: Text(strings.signedInSuccess)),
+        );
+        _goToIntegrations();
+      case EmailAuthOutcome.needsEmailConfirmation:
+        messenger.showSnackBar(
+          SnackBar(content: Text(strings.confirmEmailNotice)),
+        );
+      case EmailAuthOutcome.cancelled:
+        break;
+    }
   }
 
   @override
@@ -65,115 +81,126 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       });
     }
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-              child: Column(
-                children: [
-                  // Top progress capsules + optional back button
-                  Row(
-                    children: [
-                      if (_step == 1)
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => setState(() => _step = 0),
-                          child: Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: tokens.subtlePill,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: tokens.cardBorder),
-                            ),
-                            child: const Icon(
-                              Icons.arrow_back_rounded,
-                              size: 18,
-                            ),
-                          ),
-                        )
-                      else
-                        const SizedBox(width: 34, height: 34),
-                      const Spacer(),
-                      _StepDots(currentStep: _step),
-                      const Spacer(),
-                      const SizedBox(width: 34),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: ScrollConfiguration(
-                      behavior: ScrollConfiguration.of(context)
-                          .copyWith(scrollbars: false),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          return SingleChildScrollView(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: constraints.maxHeight,
+    return TsigoBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 20,
+                ),
+                child: Column(
+                  children: [
+                    // Top progress capsules + optional back button
+                    Row(
+                      children: [
+                        if (_step == 1)
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => setState(() => _step = 0),
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: tokens.subtlePill,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: tokens.cardBorder),
                               ),
-                              child: Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  child: AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 220),
-                                    child: _step == 0
-                                        ? _AccountStep(
-                                            key: const ValueKey<int>(0),
-                                            strings: strings,
-                                            isCloudAvailable:
-                                                authActions.isCloudAvailable,
-                                            onGoogleSignIn: () => unawaited(
-                                              authActions.signInWithGoogle(),
-                                            ),
-                                            onEmailSignIn: () => unawaited(
-                                              _showEmailModal(
-                                                strings,
-                                                isSignUp: false,
+                              child: const Icon(
+                                Icons.arrow_back_rounded,
+                                size: 18,
+                              ),
+                            ),
+                          )
+                        else
+                          const SizedBox(width: 34, height: 34),
+                        const Spacer(),
+                        _StepDots(currentStep: _step),
+                        const Spacer(),
+                        const SizedBox(width: 34),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: ScrollConfiguration(
+                        behavior: ScrollConfiguration.of(context)
+                            .copyWith(scrollbars: false),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            return SingleChildScrollView(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: constraints.maxHeight,
+                                ),
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                    child: AnimatedSwitcher(
+                                      duration: const Duration(
+                                        milliseconds: 220,
+                                      ),
+                                      child: _step == 0
+                                          ? _AccountStep(
+                                              key: const ValueKey<int>(0),
+                                              strings: strings,
+                                              isCloudAvailable:
+                                                  authActions.isCloudAvailable,
+                                              onGoogleSignIn: () => unawaited(
+                                                authActions.signInWithGoogle(),
+                                              ),
+                                              onEmailSignIn: () => unawaited(
+                                                _showEmailModal(
+                                                  strings,
+                                                  isSignUp: false,
+                                                ),
+                                              ),
+                                              onEmailSignUp: () => unawaited(
+                                                _showEmailModal(
+                                                  strings,
+                                                  isSignUp: true,
+                                                ),
+                                              ),
+                                              onContinueLocal:
+                                                  _goToIntegrations,
+                                            )
+                                          : _IntegrationsStep(
+                                              key: const ValueKey<int>(1),
+                                              strings: strings,
+                                              selected: _selected,
+                                              onToggle: (integration) {
+                                                setState(() {
+                                                  if (!_selected.add(
+                                                    integration,
+                                                  )) {
+                                                    _selected.remove(
+                                                      integration,
+                                                    );
+                                                  }
+                                                });
+                                              },
+                                              onFinish: () =>
+                                                  unawaited(_finish()),
+                                              onSkip: () => unawaited(
+                                                _finish(skipIntegrations: true),
                                               ),
                                             ),
-                                            onEmailSignUp: () => unawaited(
-                                              _showEmailModal(
-                                                strings,
-                                                isSignUp: true,
-                                              ),
-                                            ),
-                                            onContinueLocal: _goToIntegrations,
-                                          )
-                                        : _IntegrationsStep(
-                                            key: const ValueKey<int>(1),
-                                            strings: strings,
-                                            selected: _selected,
-                                            onToggle: (integration) {
-                                              setState(() {
-                                                if (!_selected.add(
-                                                  integration,
-                                                )) {
-                                                  _selected.remove(integration);
-                                                }
-                                              });
-                                            },
-                                            onFinish: () =>
-                                                unawaited(_finish()),
-                                            onSkip: () => unawaited(
-                                              _finish(skipIntegrations: true),
-                                            ),
-                                          ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -574,136 +601,6 @@ class _IntegrationTile extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _OnboardingEmailDialog extends ConsumerStatefulWidget {
-  const _OnboardingEmailDialog({
-    required this.strings,
-    required this.isSignUp,
-    required this.onSuccess,
-  });
-
-  final AppStrings strings;
-  final bool isSignUp;
-  final VoidCallback onSuccess;
-
-  @override
-  ConsumerState<_OnboardingEmailDialog> createState() =>
-      _OnboardingEmailDialogState();
-}
-
-class _OnboardingEmailDialogState
-    extends ConsumerState<_OnboardingEmailDialog> {
-  final _emailCtrl = TextEditingController();
-  final _passCtrl = TextEditingController();
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _emailCtrl.dispose();
-    _passCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final eval = PasswordPolicy.evaluate(_passCtrl.text);
-    if (widget.isSignUp && !eval.isAcceptable) return;
-
-    setState(() => _busy = true);
-    final messenger = ScaffoldMessenger.of(context);
-    final strings = widget.strings;
-    try {
-      final auth = ref.read(authActionsProvider);
-      if (widget.isSignUp) {
-        final needsConfirmation = await auth.signUpWithEmail(
-          email: _emailCtrl.text.trim(),
-          password: _passCtrl.text,
-        );
-        if (mounted) {
-          Navigator.of(context).pop();
-          if (!needsConfirmation) {
-            widget.onSuccess();
-          }
-        }
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              needsConfirmation
-                  ? strings.confirmEmailNotice
-                  : strings.signedInSuccess,
-            ),
-          ),
-        );
-      } else {
-        await auth.signInWithEmail(
-          email: _emailCtrl.text.trim(),
-          password: _passCtrl.text,
-        );
-        if (mounted) {
-          Navigator.of(context).pop();
-          widget.onSuccess();
-        }
-      }
-    } on Exception catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text('$error')));
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = widget.strings;
-    final eval = PasswordPolicy.evaluate(_passCtrl.text);
-
-    return AlertDialog(
-      title: Text(widget.isSignUp ? strings.signUpEmail : strings.signInEmail),
-      content: SizedBox(
-        width: 360,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _emailCtrl,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(labelText: strings.emailLabel),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _passCtrl,
-              obscureText: true,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: strings.passwordLabel),
-            ),
-            if (widget.isSignUp) ...[
-              const SizedBox(height: 8),
-              Text(
-                strings.passwordRequirements,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: context.tsigoColors.mutedText,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: Text(strings.cancel),
-        ),
-        FilledButton(
-          onPressed: _busy || (widget.isSignUp && !eval.isAcceptable)
-              ? null
-              : () => unawaited(_submit()),
-          child: Text(
-            widget.isSignUp ? strings.signUpEmail : strings.signInEmail,
-          ),
-        ),
-      ],
     );
   }
 }

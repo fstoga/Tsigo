@@ -36,6 +36,33 @@ final authUserProvider = StreamProvider<User?>((ref) async* {
   }
 });
 
+/// Tracks whether the user just arrived via a Supabase password-recovery
+/// email link (`AuthChangeEvent.passwordRecovery`).
+final class PasswordRecoveryNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final client = ref.watch(supabaseClientProvider);
+    if (client == null) return false;
+
+    final subscription = client.auth.onAuthStateChange.listen((data) {
+      if (data.event == AuthChangeEvent.passwordRecovery) {
+        state = true;
+      } else if (data.event == AuthChangeEvent.signedOut) {
+        state = false;
+      }
+    });
+    ref.onDispose(subscription.cancel);
+    return false;
+  }
+
+  void clear() => state = false;
+}
+
+final passwordRecoveryProvider =
+    NotifierProvider<PasswordRecoveryNotifier, bool>(
+      PasswordRecoveryNotifier.new,
+    );
+
 /// Encapsulates Supabase authentication and optional TOTP 2FA operations.
 final class AuthActions {
   const AuthActions(this._client);
@@ -81,6 +108,12 @@ final class AuthActions {
           ? null
           : SupabaseConfig.redirectUrl,
     );
+  }
+
+  /// Updates the currently signed-in (or recovering) user's password.
+  Future<void> updatePassword(String newPassword) async {
+    final client = _requireClient();
+    await client.auth.updateUser(UserAttributes(password: newPassword));
   }
 
   Future<void> signInWithGoogle() async {

@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
+import 'package:tsigo/core/widgets/tsigo_backdrop.dart';
+import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
 import 'package:tsigo/features/habits/presentation/screens/habit_detail_screen.dart';
 import 'package:tsigo/features/habits/presentation/screens/habit_form_sheet.dart';
@@ -46,6 +49,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     final summariesAsync = ref.watch(habitSummariesProvider);
     final tokens = context.tsigoColors;
     final actions = ref.read(habitActionsProvider);
+    final authActions = ref.watch(authActionsProvider);
+    final user = ref.watch(authUserProvider).asData?.value;
 
     final allItems = summariesAsync.asData?.value ?? const <HabitWithStats>[];
     final hasItems = allItems.isNotEmpty;
@@ -56,193 +61,239 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         .where((item) => item.stats.isCompletedToday)
         .length;
 
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 64,
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            const TsigoLogo(size: 32),
-            const SizedBox(width: 10),
-            Text(strings.appName),
-            if (activeItems.isNotEmpty) ...[
+    return TsigoBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          toolbarHeight: 64,
+          titleSpacing: 16,
+          title: Row(
+            children: [
+              const TsigoLogo(size: 32),
               const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: tokens.subtlePill,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: tokens.cardBorder),
-                ),
-                child: Text(
-                  strings.completedTodaySummary(
-                    completedTodayCount,
-                    activeItems.length,
+              Text(strings.appName),
+              if (activeItems.isNotEmpty) ...[
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
                   ),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: completedTodayCount == activeItems.length
-                        ? const Color(0xFFA3E635)
-                        : tokens.mutedText,
+                  decoration: BoxDecoration(
+                    color: tokens.subtlePill,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: tokens.cardBorder),
+                  ),
+                  child: Text(
+                    strings.completedTodaySummary(
+                      completedTodayCount,
+                      activeItems.length,
+                    ),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: completedTodayCount == activeItems.length
+                          ? const Color(0xFFA3E635)
+                          : tokens.mutedText,
+                    ),
                   ),
                 ),
+              ],
+            ],
+          ),
+          actions: [
+            if (authActions.isCloudAvailable && user == null) ...[
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => unawaited(
+                  ref.read(appSettingsProvider.notifier).openSignInOnboarding(),
+                ),
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.14),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.person_outline_rounded, size: 16),
+                      const SizedBox(width: 6),
+                      Text(
+                        strings.signInShort,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            if (hasItems || showArchived) ...[
+              _HeaderCircleButton(
+                tooltip: showArchived
+                    ? strings.hideArchived
+                    : strings.showArchived,
+                icon: showArchived
+                    ? Icons.inventory_2_rounded
+                    : Icons.inventory_2_outlined,
+                isActive: showArchived,
+                onTap: () => ref.read(showArchivedProvider.notifier).toggle(),
+              ),
+              const SizedBox(width: 8),
+            ],
+            _HeaderCircleButton(
+              key: const Key('open-settings-button'),
+              tooltip: strings.settings,
+              icon: Icons.settings_outlined,
+              onTap: () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SettingsScreen(),
+                  ),
+                ),
+              ),
+            ),
+            if (hasItems) ...[
+              const SizedBox(width: 8),
+              _HeaderCircleButton(
+                key: const Key('new-habit-fab'),
+                tooltip: strings.newHabit,
+                icon: Icons.add_rounded,
+                filledColor: tokens.accent,
+                iconColor: Colors.white,
+                onTap: () => unawaited(HabitFormDialog.show(context)),
               ),
             ],
+            const SizedBox(width: 14),
           ],
         ),
-        actions: [
-          if (hasItems || showArchived) ...[
-            _HeaderCircleButton(
-              tooltip: showArchived
-                  ? strings.hideArchived
-                  : strings.showArchived,
-              icon: showArchived
-                  ? Icons.inventory_2_rounded
-                  : Icons.inventory_2_outlined,
-              isActive: showArchived,
-              onTap: () => ref.read(showArchivedProvider.notifier).toggle(),
-            ),
-            const SizedBox(width: 8),
-          ],
-          _HeaderCircleButton(
-            key: const Key('open-settings-button'),
-            tooltip: strings.settings,
-            icon: Icons.settings_outlined,
-            onTap: () => unawaited(
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+        body: Stack(
+          children: [
+            summariesAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text('$error', textAlign: TextAlign.center),
+                ),
               ),
-            ),
-          ),
-          if (hasItems) ...[
-            const SizedBox(width: 8),
-            _HeaderCircleButton(
-              key: const Key('new-habit-fab'),
-              tooltip: strings.newHabit,
-              icon: Icons.add_rounded,
-              filledColor: tokens.accent,
-              iconColor: Colors.white,
-              onTap: () => unawaited(HabitFormDialog.show(context)),
-            ),
-          ],
-          const SizedBox(width: 14),
-        ],
-      ),
-      body: Stack(
-        children: [
-          summariesAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('$error', textAlign: TextAlign.center),
-              ),
-            ),
-            data: (items) {
-              if (items.isEmpty) {
-                return _EmptyHabitsState(
-                  strings: strings,
-                  onCreateHabit: () => unawaited(HabitFormDialog.show(context)),
-                  onLoadSamples: () => unawaited(
-                    actions.loadSampleHabits(isSpanish: strings.isSpanish),
-                  ),
-                );
-              }
+              data: (items) {
+                if (items.isEmpty) {
+                  return _EmptyHabitsState(
+                    strings: strings,
+                    onCreateHabit: () =>
+                        unawaited(HabitFormDialog.show(context)),
+                    onLoadSamples: () => unawaited(
+                      actions.loadSampleHabits(isSpanish: strings.isSpanish),
+                    ),
+                  );
+                }
 
-              if (_viewMode == _HomeViewMode.quickMatrix) {
-                return Center(
+                if (_viewMode == _HomeViewMode.quickMatrix) {
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: HabitWeekMatrix(
+                        items: items,
+                        today: today,
+                        strings: strings,
+                        onToggleDate: (id, date) =>
+                            unawaited(actions.toggleCompletion(id, date)),
+                        onOpenDetail: (id) => _openDetail(context, id),
+                      ),
+                    ),
+                  );
+                }
+
+                return Align(
+                  alignment: Alignment.topCenter,
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 680),
-                    child: HabitWeekMatrix(
-                      items: items,
-                      today: today,
-                      strings: strings,
-                      onToggleDate: (id, date) =>
-                          unawaited(actions.toggleCompletion(id, date)),
-                      onOpenDetail: (id) => _openDetail(context, id),
+                    constraints: const BoxConstraints(maxWidth: 960),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final useTwoColumns = constraints.maxWidth >= 760;
+
+                        if (!useTwoColumns) {
+                          return ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
+                            itemCount: items.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              final item = items[index];
+                              return HabitCard(
+                                item: item,
+                                today: today,
+                                strings: strings,
+                                onToggleToday: () => unawaited(
+                                  actions.toggleCompletion(
+                                    item.habit.id,
+                                    today,
+                                  ),
+                                ),
+                                onOpenDetail: () =>
+                                    _openDetail(context, item.habit.id),
+                              );
+                            },
+                          );
+                        }
+
+                        final cardWidth = (constraints.maxWidth - 46) / 2;
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
+                          child: Wrap(
+                            spacing: 14,
+                            runSpacing: 14,
+                            children: [
+                              for (final item in items)
+                                SizedBox(
+                                  width: cardWidth,
+                                  child: HabitCard(
+                                    item: item,
+                                    today: today,
+                                    strings: strings,
+                                    onToggleToday: () => unawaited(
+                                      actions.toggleCompletion(
+                                        item.habit.id,
+                                        today,
+                                      ),
+                                    ),
+                                    onOpenDetail: () =>
+                                        _openDetail(context, item.habit.id),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ),
                 );
-              }
-
-              return Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 960),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final useTwoColumns = constraints.maxWidth >= 760;
-
-                      if (!useTwoColumns) {
-                        return ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
-                          itemCount: items.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final item = items[index];
-                            return HabitCard(
-                              item: item,
-                              today: today,
-                              strings: strings,
-                              onToggleToday: () => unawaited(
-                                actions.toggleCompletion(item.habit.id, today),
-                              ),
-                              onOpenDetail: () =>
-                                  _openDetail(context, item.habit.id),
-                            );
-                          },
-                        );
-                      }
-
-                      final cardWidth = (constraints.maxWidth - 46) / 2;
-                      return SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
-                        child: Wrap(
-                          spacing: 14,
-                          runSpacing: 14,
-                          children: [
-                            for (final item in items)
-                              SizedBox(
-                                width: cardWidth,
-                                child: HabitCard(
-                                  item: item,
-                                  today: today,
-                                  strings: strings,
-                                  onToggleToday: () => unawaited(
-                                    actions.toggleCompletion(
-                                      item.habit.id,
-                                      today,
-                                    ),
-                                  ),
-                                  onOpenDetail: () =>
-                                      _openDetail(context, item.habit.id),
-                                ),
-                              ),
-                          ],
-                        ),
-                      );
-                    },
+              },
+            ),
+            if (hasItems)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 22,
+                child: Center(
+                  child: _FloatingViewSwitcher(
+                    mode: _viewMode,
+                    strings: strings,
+                    onChanged: (mode) => setState(() => _viewMode = mode),
                   ),
                 ),
-              );
-            },
-          ),
-          if (hasItems)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 22,
-              child: Center(
-                child: _FloatingViewSwitcher(
-                  mode: _viewMode,
-                  strings: strings,
-                  onChanged: (mode) => setState(() => _viewMode = mode),
-                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -318,45 +369,51 @@ class _FloatingViewSwitcher extends StatelessWidget {
     final tokens = context.tsigoColors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF1A1A20).withValues(alpha: 0.94)
-            : Colors.white.withValues(alpha: 0.95),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.12)
-              : tokens.cardBorder,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.09)
+                : Colors.white.withValues(alpha: 0.85),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.16)
+                  : tokens.cardBorder,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _SwitcherPillItem(
+                key: const Key('view-mode-heatmap'),
+                tooltip: strings.gridViewTooltip,
+                icon: Icons.grid_view_rounded,
+                selected: mode == _HomeViewMode.heatmapCards,
+                onTap: () => onChanged(_HomeViewMode.heatmapCards),
+              ),
+              const SizedBox(width: 4),
+              _SwitcherPillItem(
+                key: const Key('view-mode-matrix'),
+                tooltip: strings.quickViewTooltip,
+                icon: Icons.checklist_rounded,
+                selected: mode == _HomeViewMode.quickMatrix,
+                onTap: () => onChanged(_HomeViewMode.quickMatrix),
+              ),
+            ],
+          ),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.12),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _SwitcherPillItem(
-            key: const Key('view-mode-heatmap'),
-            tooltip: strings.gridViewTooltip,
-            icon: Icons.grid_view_rounded,
-            selected: mode == _HomeViewMode.heatmapCards,
-            onTap: () => onChanged(_HomeViewMode.heatmapCards),
-          ),
-          const SizedBox(width: 4),
-          _SwitcherPillItem(
-            key: const Key('view-mode-matrix'),
-            tooltip: strings.quickViewTooltip,
-            icon: Icons.checklist_rounded,
-            selected: mode == _HomeViewMode.quickMatrix,
-            onTap: () => onChanged(_HomeViewMode.quickMatrix),
-          ),
-        ],
       ),
     );
   }
