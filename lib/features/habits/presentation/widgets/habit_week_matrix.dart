@@ -34,8 +34,9 @@ class HabitWeekMatrix extends StatelessWidget {
       growable: false,
     );
 
-    const tileSize = 32.0;
-    const tileGap = 6.0;
+    final isNarrow = MediaQuery.sizeOf(context).width < 420;
+    final tileSize = isNarrow ? 28.0 : 32.0;
+    final tileGap = isNarrow ? 4.5 : 6.0;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
@@ -59,7 +60,7 @@ class HabitWeekMatrix extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (var i = 0; i < days.length; i++) ...[
-                    if (i > 0) const SizedBox(width: tileGap),
+                    if (i > 0) SizedBox(width: tileGap),
                     SizedBox(
                       width: tileSize,
                       child: Column(

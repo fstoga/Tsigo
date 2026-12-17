@@ -190,38 +190,36 @@ class HabitCard extends StatelessWidget {
                   today: today,
                   strings: strings,
                 ),
-                if (stats.currentStreak > 0 ||
-                    habit.frequency is WeeklyGoalFrequency) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      if (stats.currentStreak > 0)
-                        _BottomPill(
-                          icon: Icons.local_fire_department_rounded,
-                          label: strings.streakLabel(
-                            stats.currentStreak,
-                            stats.streakUnit,
-                          ),
-                          color: habitColor,
-                          isDark: isDark,
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    _BottomPill(
+                      icon: Icons.local_fire_department_rounded,
+                      label: strings.streakLabel(
+                        stats.currentStreak,
+                        stats.streakUnit,
+                      ),
+                      color: stats.currentStreak > 0
+                          ? habitColor
+                          : tokens.mutedText,
+                      isDark: isDark,
+                    ),
+                    if (habit.frequency case WeeklyGoalFrequency(
+                      :final timesPerWeek,
+                    ))
+                      _BottomPill(
+                        icon: Icons.flag_rounded,
+                        label: strings.weeklyProgress(
+                          stats.completionsThisWeek,
+                          timesPerWeek,
                         ),
-                      if (habit.frequency case WeeklyGoalFrequency(
-                        :final timesPerWeek,
-                      ))
-                        _BottomPill(
-                          icon: Icons.flag_rounded,
-                          label: strings.weeklyProgress(
-                            stats.completionsThisWeek,
-                            timesPerWeek,
-                          ),
-                          color: tokens.mutedText,
-                          isDark: isDark,
-                        ),
-                    ],
-                  ),
-                ],
+                        color: tokens.mutedText,
+                        isDark: isDark,
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

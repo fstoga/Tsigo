@@ -47,6 +47,7 @@ final class AppStrings {
   String get markToday => isSpanish ? 'Marcar hoy' : 'Mark today';
   String completedTodaySummary(int done, int total) =>
       isSpanish ? '$done de $total hoy' : '$done of $total today';
+  String completedTodayCompact(int done, int total) => '$done/$total';
   String get last5Days => isSpanish ? 'Últimos 5 días' : 'Last 5 days';
   String get gridViewTooltip => isSpanish ? 'Vista de grillas' : 'Heatmap view';
   String get quickViewTooltip =>
@@ -57,8 +58,8 @@ final class AppStrings {
 
   // Frequency labels
   String get daily => isSpanish ? 'Diario' : 'Daily';
-  String get specificDays => isSpanish ? 'Días específicos' : 'Specific days';
-  String get weeklyGoal => isSpanish ? 'Meta semanal' : 'Weekly goal';
+  String get specificDays => isSpanish ? 'Por días' : 'Weekdays';
+  String get weeklyGoal => isSpanish ? 'Semanal' : 'Weekly';
   String timesPerWeekLabel(int count) =>
       isSpanish ? '$count veces / semana' : '$count times / week';
   String weeklyProgress(int done, int target) =>

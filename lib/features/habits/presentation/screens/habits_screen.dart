@@ -61,6 +61,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         .where((item) => item.stats.isCompletedToday)
         .length;
 
+    final isCompactScreen = MediaQuery.sizeOf(context).width < 460;
+
     return TsigoBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -74,27 +76,36 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               Text(strings.appName),
               if (activeItems.isNotEmpty) ...[
                 const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: tokens.subtlePill,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: tokens.cardBorder),
-                  ),
-                  child: Text(
-                    strings.completedTodaySummary(
-                      completedTodayCount,
-                      activeItems.length,
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
                     ),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: completedTodayCount == activeItems.length
-                          ? const Color(0xFFA3E635)
-                          : tokens.mutedText,
+                    decoration: BoxDecoration(
+                      color: tokens.subtlePill,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: tokens.cardBorder),
+                    ),
+                    child: Text(
+                      isCompactScreen
+                          ? strings.completedTodayCompact(
+                              completedTodayCount,
+                              activeItems.length,
+                            )
+                          : strings.completedTodaySummary(
+                              completedTodayCount,
+                              activeItems.length,
+                            ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: completedTodayCount == activeItems.length
+                            ? const Color(0xFFA3E635)
+                            : tokens.mutedText,
+                      ),
                     ),
                   ),
                 ),
@@ -103,37 +114,50 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
           ),
           actions: [
             if (authActions.isCloudAvailable && user == null) ...[
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => unawaited(
-                  ref.read(appSettingsProvider.notifier).openSignInOnboarding(),
-                ),
-                child: Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.14),
+              if (isCompactScreen)
+                _HeaderCircleButton(
+                  tooltip: strings.signInShort,
+                  icon: Icons.person_outline_rounded,
+                  onTap: () => unawaited(
+                    ref
+                        .read(appSettingsProvider.notifier)
+                        .openSignInOnboarding(),
+                  ),
+                )
+              else
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => unawaited(
+                    ref
+                        .read(appSettingsProvider.notifier)
+                        .openSignInOnboarding(),
+                  ),
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.person_outline_rounded, size: 16),
+                        const SizedBox(width: 6),
+                        Text(
+                          strings.signInShort,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.person_outline_rounded, size: 16),
-                      const SizedBox(width: 6),
-                      Text(
-                        strings.signInShort,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
-              ),
               const SizedBox(width: 8),
             ],
             if (hasItems || showArchived) ...[

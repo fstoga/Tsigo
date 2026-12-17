@@ -207,6 +207,21 @@ class _ScheduleCalendarDialogState
                       label: Text('${minutes}m'),
                       selected: _durationMinutes == minutes,
                       selectedColor: accent.withValues(alpha: 0.22),
+                      backgroundColor: tokens.cardElevated,
+                      checkmarkColor: accent,
+                      side: BorderSide(
+                        color: _durationMinutes == minutes
+                            ? accent
+                            : tokens.cardBorder,
+                      ),
+                      labelStyle: TextStyle(
+                        fontWeight: _durationMinutes == minutes
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: _durationMinutes == minutes
+                            ? accent
+                            : Theme.of(context).colorScheme.onSurface,
+                      ),
                       onSelected: (_) =>
                           setState(() => _durationMinutes = minutes),
                     ),
