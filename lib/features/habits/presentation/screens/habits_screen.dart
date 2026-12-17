@@ -166,7 +166,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                 );
               }
 
-              return Center(
+              return Align(
+                alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 960),
                   child: LayoutBuilder(

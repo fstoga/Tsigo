@@ -1,0 +1,2 @@
+-La aplicacion debe ser facil de usar
+-La aplicacion debe tener registracion y loogin de users, con email y password

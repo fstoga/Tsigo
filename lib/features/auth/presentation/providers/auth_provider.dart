@@ -52,12 +52,35 @@ final class AuthActions {
     await client.auth.signInWithPassword(email: email, password: password);
   }
 
-  Future<void> signUpWithEmail({
+  /// Creates an account with [email] and [password].
+  ///
+  /// Returns `true` if Supabase requires email confirmation before a session
+  /// is created (`response.session == null`), or `false` if the user is
+  /// immediately signed in.
+  Future<bool> signUpWithEmail({
     required String email,
     required String password,
   }) async {
     final client = _requireClient();
-    await client.auth.signUp(email: email, password: password);
+    final response = await client.auth.signUp(
+      email: email,
+      password: password,
+      emailRedirectTo: SupabaseConfig.redirectUrl.isEmpty
+          ? null
+          : SupabaseConfig.redirectUrl,
+    );
+    return response.session == null;
+  }
+
+  /// Sends a password recovery link to [email].
+  Future<void> sendPasswordReset(String email) async {
+    final client = _requireClient();
+    await client.auth.resetPasswordForEmail(
+      email,
+      redirectTo: SupabaseConfig.redirectUrl.isEmpty
+          ? null
+          : SupabaseConfig.redirectUrl,
+    );
   }
 
   Future<void> signInWithGoogle() async {

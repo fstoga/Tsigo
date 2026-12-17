@@ -613,22 +613,38 @@ class _OnboardingEmailDialogState
 
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final strings = widget.strings;
     try {
       final auth = ref.read(authActionsProvider);
       if (widget.isSignUp) {
-        await auth.signUpWithEmail(
+        final needsConfirmation = await auth.signUpWithEmail(
           email: _emailCtrl.text.trim(),
           password: _passCtrl.text,
+        );
+        if (mounted) {
+          Navigator.of(context).pop();
+          if (!needsConfirmation) {
+            widget.onSuccess();
+          }
+        }
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              needsConfirmation
+                  ? strings.confirmEmailNotice
+                  : strings.signedInSuccess,
+            ),
+          ),
         );
       } else {
         await auth.signInWithEmail(
           email: _emailCtrl.text.trim(),
           password: _passCtrl.text,
         );
-      }
-      if (mounted) {
-        Navigator.of(context).pop();
-        widget.onSuccess();
+        if (mounted) {
+          Navigator.of(context).pop();
+          widget.onSuccess();
+        }
       }
     } on Exception catch (error) {
       messenger.showSnackBar(SnackBar(content: Text('$error')));

@@ -155,6 +155,19 @@ final class AppStrings {
   String get signOut => isSpanish ? 'Cerrar sesión' : 'Sign out';
   String get emailLabel => 'Email';
   String get passwordLabel => isSpanish ? 'Contraseña' : 'Password';
+  String get confirmEmailNotice => isSpanish
+      ? '¡Cuenta creada! Revisá tu correo para confirmar tu cuenta y luego iniciá sesión.'
+      : 'Account created! Check your inbox to confirm your email, then sign in.';
+  String get signedInSuccess =>
+      isSpanish ? 'Sesión iniciada correctamente' : 'Signed in successfully';
+  String get forgotPassword =>
+      isSpanish ? '¿Olvidaste tu contraseña?' : 'Forgot password?';
+  String get passwordResetSent => isSpanish
+      ? 'Te enviamos un enlace para restablecer tu contraseña'
+      : 'We sent you a password reset link';
+  String get enterEmailFirst => isSpanish
+      ? 'Ingresá tu email primero para recuperar la contraseña'
+      : 'Enter your email first to reset your password';
   String get dataAndBackup => isSpanish ? 'Datos y respaldo' : 'Data & backup';
   String get exportJson =>
       isSpanish ? 'Exportar backup JSON' : 'Export JSON backup';

@@ -117,11 +117,17 @@ class SettingsScreen extends ConsumerWidget {
     AppStrings strings, {
     required bool isSignUp,
   }) async {
-    await showDialog<void>(
+    final authenticated = await showDialog<bool>(
       context: context,
       builder: (dialogContext) =>
           _EmailAuthDialog(strings: strings, isSignUp: isSignUp),
     );
+
+    if ((authenticated ?? false) && context.mounted) {
+      // Return straight to the home screen so the user immediately sees
+      // their freshly synced cloud habits instead of staying in Settings.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
   }
 
   Future<void> _manageTwoFactor(
@@ -582,25 +588,59 @@ class _EmailAuthDialogState extends ConsumerState<_EmailAuthDialog> {
 
     setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
+    final strings = widget.strings;
     try {
       final auth = ref.read(authActionsProvider);
       if (widget.isSignUp) {
-        await auth.signUpWithEmail(
+        final needsConfirmation = await auth.signUpWithEmail(
           email: _emailCtrl.text.trim(),
           password: _passCtrl.text,
+        );
+        if (mounted) {
+          Navigator.of(context).pop(!needsConfirmation);
+        }
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              needsConfirmation
+                  ? strings.confirmEmailNotice
+                  : strings.signedInSuccess,
+            ),
+          ),
         );
       } else {
         await auth.signInWithEmail(
           email: _emailCtrl.text.trim(),
           password: _passCtrl.text,
         );
-      }
-      if (mounted) {
-        Navigator.of(context).pop();
+        if (mounted) {
+          Navigator.of(context).pop(true);
+        }
+        messenger.showSnackBar(
+          SnackBar(content: Text(strings.signedInSuccess)),
+        );
       }
     } on Exception catch (error) {
       messenger.showSnackBar(SnackBar(content: Text('$error')));
       if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final email = _emailCtrl.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    final strings = widget.strings;
+    if (email.isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(strings.enterEmailFirst)));
+      return;
+    }
+    try {
+      await ref.read(authActionsProvider).sendPasswordReset(email);
+      messenger.showSnackBar(
+        SnackBar(content: Text(strings.passwordResetSent)),
+      );
+    } on Exception catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('$error')));
     }
   }
 
@@ -672,6 +712,21 @@ class _EmailAuthDialogState extends ConsumerState<_EmailAuthDialog> {
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: barColor,
+                ),
+              ),
+            ],
+            if (!widget.isSignUp) ...[
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _submitting
+                      ? null
+                      : () => unawaited(_resetPassword()),
+                  child: Text(
+                    strings.forgotPassword,
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
               ),
             ],
