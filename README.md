@@ -1,12 +1,16 @@
 # Tsigo
 
 [![CI](https://github.com/fstoga/Tsigo/actions/workflows/ci.yml/badge.svg)](https://github.com/fstoga/Tsigo/actions/workflows/ci.yml)
+[![Deploy](https://github.com/fstoga/Tsigo/actions/workflows/deploy.yml/badge.svg)](https://github.com/fstoga/Tsigo/actions/workflows/deploy.yml)
+[![Demo en vivo](https://img.shields.io/badge/Demo-tsigo.vercel.app-8B5CF6?logo=vercel&logoColor=white)](https://tsigo.vercel.app)
 ![Flutter](https://img.shields.io/badge/Flutter-Multiplataforma-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3ECF8E?logo=supabase&logoColor=white)
-![License: MIT](https://img.shields.io/badge/License-MIT-8B5CF6)
+![License: MIT](https://img.shields.io/badge/License-MIT-4ADE80)
 
-**Tsigo** es un *habit tracker* gratuito, minimalista y multiplataforma (**Web PWA para iPhone/navegador, Windows y Android**), diseñado para registrar constancia diaria en segundos mediante grillas de actividad (*heatmaps*) de alto contraste, rachas inteligentes y sincronización en la nube.
+> 🚀 **Probá Tsigo en vivo (Web & PWA instalable en iPhone):** **https://tsigo.vercel.app**
+
+**Tsigo** es un *habit tracker* gratuito, minimalista y multiplataforma (**Web PWA para iPhone/navegador, Windows y Android**), diseñado para registrar constancia diaria en segundos mediante grillas de actividad (*heatmaps*) con gradualidad de color, rachas inteligentes y sincronización en tiempo real en la nube.
 
 ---
 
@@ -46,8 +50,8 @@ flowchart LR
 | **Algebraic Data Types (Dart 3)** | `sealed class HabitFrequency` garantiza exhaustividad en tiempo de compilación en todos los `switch` de dominio, datos y UI. |
 | **Dependency Inversion & Strategy** | `HabitRepository` permite alternar automáticamente entre `LocalHabitRepository` (invitado) y `SupabaseHabitRepository` (nube) sin cambiar las pantallas. |
 | **Integridad relacional + RLS** | Esquema SQL versionado en [`supabase/migrations/`](supabase/migrations/20261216_001_initial_schema.sql) con clave primaria compuesta `(habit_id, date)`, `ON DELETE CASCADE`, `CHECK` constraints y **Row Level Security (`auth.uid() = user_id`)**. |
-| **Rendimiento UI** | Tanto `TsigoLogo` como `HabitHeatmap` se dibujan con `CustomPainter` + `RepaintBoundary` (1 widget en lugar de 364 por grilla). |
-| **Testing automatizado & CI** | 47 tests unitarios, de integración de datos y de widgets ejecutados automáticamente en [GitHub Actions](.github/workflows/ci.yml). |
+| **Rendimiento UI & Optimistic UI** | `TsigoLogo` y `HabitHeatmap` se dibujan con `CustomPainter` + `RepaintBoundary` (1 widget en lugar de 364 por grilla), y las marcaciones aplican **Optimistic UI (0 ms)** con escrituras idempotentes (`upsert`/`delete`) y rollback automático ante fallos de red. |
+| **Testing automatizado & CI/CD** | 47 tests unitarios, de integración de datos y de widgets en [ci.yml](.github/workflows/ci.yml), más despliegue continuo a Vercel en [deploy.yml](.github/workflows/deploy.yml). |
 
 ---
 
@@ -129,8 +133,8 @@ flutter test
 - [x] Persistencia dual (Local + Supabase PostgreSQL con RLS y Realtime)
 - [x] Interfaz OLED estilo iOS, heatmaps `CustomPainter` con gradualidad y vista rápida de 5 días
 - [x] Integración Google Calendar (`RRULE`) y Apple Calendar (`.ics`)
-- [x] Seguridad: OAuth PKCE, política de contraseñas, 2FA TOTP opcional, `SECURITY.md` y CI
-- [ ] Despliegue Web PWA en producción (Vercel) con capturas en vivo
+- [x] Seguridad: OAuth PKCE, política de contraseñas, 2FA TOTP opcional, recuperación de clave, `SECURITY.md` y CI
+- [x] Optimistic UI instantánea (0 ms) + despliegue continuo Web PWA en Vercel ([tsigo.vercel.app](https://tsigo.vercel.app))
 - [ ] Integraciones conectadas con Notion y Slack
 - [ ] Releases automatizados de instaladores `.exe` (Windows) y `.apk` (Android)
 
