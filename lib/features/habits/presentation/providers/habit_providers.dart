@@ -72,13 +72,68 @@ final allCompletionsStreamProvider =
       return repo.watchAllCompletions();
     });
 
-/// Combines active/visible habits, completions, and [HabitStatsCalculator]
-/// into a single reactive list for the UI.
+typedef CompletionKey = (String habitId, CalendarDate date);
+
+/// Holds instant optimistic completion states while a write is in flight to
+/// Supabase, giving 0ms tap responsiveness with automatic rollback on error.
+final class OptimisticCompletionsNotifier
+    extends Notifier<Map<CompletionKey, bool>> {
+  @override
+  Map<CompletionKey, bool> build() {
+    // Clear optimistic overlays if the backing repository switches (e.g., sign in/out).
+    ref.watch(habitRepositoryProvider);
+
+    // Automatically prune optimistic entries once the real stream confirms
+    // the same state (zero timers, zero flicker).
+    ref.listen<AsyncValue<Map<String, Set<CalendarDate>>>>(
+      allCompletionsStreamProvider,
+      (_, next) {
+        final confirmed = next.asData?.value;
+        if (confirmed == null || state.isEmpty) return;
+
+        final remaining = <CompletionKey, bool>{};
+        for (final entry in state.entries) {
+          final (habitId, date) = entry.key;
+          final streamValue = confirmed[habitId]?.contains(date) ?? false;
+          if (streamValue != entry.value) {
+            remaining[entry.key] = entry.value;
+          }
+        }
+        if (remaining.length != state.length) {
+          state = Map<CompletionKey, bool>.unmodifiable(remaining);
+        }
+      },
+    );
+
+    return const <CompletionKey, bool>{};
+  }
+
+  void setOptimistic(String habitId, CalendarDate date, {required bool value}) {
+    state = <CompletionKey, bool>{...state, (habitId, date): value};
+  }
+
+  void clearKey(String habitId, CalendarDate date, {bool? expectedValue}) {
+    final key = (habitId, date);
+    if (!state.containsKey(key)) return;
+    if (expectedValue != null && state[key] != expectedValue) return;
+    final next = Map<CompletionKey, bool>.of(state)..remove(key);
+    state = Map<CompletionKey, bool>.unmodifiable(next);
+  }
+}
+
+final optimisticCompletionsProvider =
+    NotifierProvider<OptimisticCompletionsNotifier, Map<CompletionKey, bool>>(
+      OptimisticCompletionsNotifier.new,
+    );
+
+/// Combines active/visible habits, completions (merged with 0ms optimistic
+/// overrides), and [HabitStatsCalculator] into a single reactive list.
 final habitSummariesProvider = Provider<AsyncValue<List<HabitWithStats>>>((
   ref,
 ) {
   final habitsAsync = ref.watch(habitsStreamProvider);
   final completionsAsync = ref.watch(allCompletionsStreamProvider);
+  final optimistic = ref.watch(optimisticCompletionsProvider);
   final today = ref.watch(todayProvider);
 
   return habitsAsync.when(
@@ -91,8 +146,9 @@ final habitSummariesProvider = Provider<AsyncValue<List<HabitWithStats>>>((
         data: (completionsByHabit) {
           final items = habits
               .map((habit) {
-                final dates =
+                final baseDates =
                     completionsByHabit[habit.id] ?? const <CalendarDate>{};
+                final dates = _applyOptimistic(habit.id, baseDates, optimistic);
                 final stats = HabitStatsCalculator.calculate(
                   habit: habit,
                   completedDates: dates,
@@ -112,6 +168,26 @@ final habitSummariesProvider = Provider<AsyncValue<List<HabitWithStats>>>((
     },
   );
 });
+
+Set<CalendarDate> _applyOptimistic(
+  String habitId,
+  Set<CalendarDate> baseDates,
+  Map<CompletionKey, bool> optimistic,
+) {
+  if (optimistic.isEmpty) return baseDates;
+
+  Set<CalendarDate>? mutable;
+  for (final entry in optimistic.entries) {
+    if (entry.key.$1 != habitId) continue;
+    mutable ??= Set<CalendarDate>.of(baseDates);
+    if (entry.value) {
+      mutable.add(entry.key.$2);
+    } else {
+      mutable.remove(entry.key.$2);
+    }
+  }
+  return mutable == null ? baseDates : Set<CalendarDate>.unmodifiable(mutable);
+}
 
 /// Imperative actions controller used by presentation screens.
 final class HabitActions {
@@ -151,8 +227,33 @@ final class HabitActions {
   Future<void> setArchived(String id, {required bool archived}) =>
       _repo.setArchived(id, archived: archived);
 
-  Future<bool> toggleCompletion(String habitId, CalendarDate date) =>
-      _repo.toggleCompletion(habitId, date);
+  Future<bool> toggleCompletion(String habitId, CalendarDate date) async {
+    final baseDates =
+        _ref.read(allCompletionsStreamProvider).asData?.value[habitId] ??
+        const <CalendarDate>{};
+    final optimisticMap = _ref.read(optimisticCompletionsProvider);
+    final currentlyDone =
+        optimisticMap[(habitId, date)] ?? baseDates.contains(date);
+    final nextDone = !currentlyDone;
+
+    final optimisticNotifier = _ref.read(
+      optimisticCompletionsProvider.notifier,
+    );
+    // 1. Update UI immediately (0ms).
+    optimisticNotifier.setOptimistic(habitId, date, value: nextDone);
+
+    try {
+      // 2. Persist idempotently in a single round-trip. Once the backing
+      // stream emits the matching state, OptimisticCompletionsNotifier prunes
+      // the overlay automatically.
+      await _repo.setCompletion(habitId, date, completed: nextDone);
+      return nextDone;
+    } on Object {
+      // 3. Roll back immediately if the network write failed.
+      optimisticNotifier.clearKey(habitId, date, expectedValue: nextDone);
+      rethrow;
+    }
+  }
 
   /// Seeds three realistic sample habits with ~60 days of history so first-time
   /// visitors (e.g., from LinkedIn/GitHub) can explore Tsigo immediately.

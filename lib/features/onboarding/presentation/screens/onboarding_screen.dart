@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
@@ -72,14 +73,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final authActions = ref.watch(authActionsProvider);
     final user = ref.watch(authUserProvider).asData?.value;
 
-    // Automatically advance to integrations step once signed in.
-    if (user != null && _step == 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _step == 0) {
-          setState(() => _step = 1);
-        }
-      });
-    }
+    // Advance to integrations only on an actual null -> signed-in transition
+    // (e.g., returning from Google OAuth), never trapping the back button.
+    ref.listen<AsyncValue<User?>>(authUserProvider, (previous, next) {
+      final prevUser = previous?.asData?.value;
+      final nextUser = next.asData?.value;
+      if (prevUser == null && nextUser != null && _step == 0 && mounted) {
+        setState(() => _step = 1);
+      }
+    });
 
     return TsigoBackdrop(
       child: Scaffold(
@@ -151,6 +153,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                               strings: strings,
                                               isCloudAvailable:
                                                   authActions.isCloudAvailable,
+                                              signedInEmail:
+                                                  user?.email ?? user?.id,
                                               onGoogleSignIn: () => unawaited(
                                                 authActions.signInWithGoogle(),
                                               ),
@@ -165,6 +169,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                                   strings,
                                                   isSignUp: true,
                                                 ),
+                                              ),
+                                              onSignOut: () => unawaited(
+                                                authActions.signOut(),
                                               ),
                                               onContinueLocal:
                                                   _goToIntegrations,
@@ -243,17 +250,21 @@ class _AccountStep extends StatelessWidget {
     super.key,
     required this.strings,
     required this.isCloudAvailable,
+    required this.signedInEmail,
     required this.onGoogleSignIn,
     required this.onEmailSignIn,
     required this.onEmailSignUp,
+    required this.onSignOut,
     required this.onContinueLocal,
   });
 
   final AppStrings strings;
   final bool isCloudAvailable;
+  final String? signedInEmail;
   final VoidCallback onGoogleSignIn;
   final VoidCallback onEmailSignIn;
   final VoidCallback onEmailSignUp;
+  final VoidCallback onSignOut;
   final VoidCallback onContinueLocal;
 
   @override
@@ -276,7 +287,9 @@ class _AccountStep extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          strings.onboardingWelcomeSubtitle,
+          signedInEmail != null
+              ? strings.signedInAs(signedInEmail!)
+              : strings.onboardingWelcomeSubtitle,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 14.5,
@@ -285,7 +298,23 @@ class _AccountStep extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 30),
-        if (isCloudAvailable) ...[
+        if (signedInEmail != null) ...[
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: onContinueLocal,
+              icon: const Icon(Icons.arrow_forward_rounded, size: 19),
+              label: Text(strings.getStarted),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextButton.icon(
+            onPressed: onSignOut,
+            style: TextButton.styleFrom(foregroundColor: tokens.mutedText),
+            icon: const Icon(Icons.logout_rounded, size: 17),
+            label: Text(strings.signOut),
+          ),
+        ] else if (isCloudAvailable) ...[
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(

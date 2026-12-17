@@ -39,6 +39,16 @@ abstract interface class HabitRepository {
   /// if the completion was removed.
   Future<bool> toggleCompletion(String habitId, CalendarDate date);
 
+  /// Idempotently sets whether [habitId] is [completed] on [date].
+  ///
+  /// Prefer this over [toggleCompletion] for optimistic UI updates because
+  /// rapid consecutive taps cannot invert each other over the network.
+  Future<void> setCompletion(
+    String habitId,
+    CalendarDate date, {
+    required bool completed,
+  });
+
   /// Replaces all stored habits and completions atomically (used for backup
   /// restore).
   Future<void> replaceAllData({

@@ -152,26 +152,33 @@ final class LocalHabitRepository implements HabitRepository {
 
   @override
   Future<bool> toggleCompletion(String habitId, CalendarDate date) async {
+    final currentlyDone = _completions[habitId]?.containsKey(date) ?? false;
+    await setCompletion(habitId, date, completed: !currentlyDone);
+    return !currentlyDone;
+  }
+
+  @override
+  Future<void> setCompletion(
+    String habitId,
+    CalendarDate date, {
+    required bool completed,
+  }) async {
     final byDate = _completions.putIfAbsent(
       habitId,
       () => <CalendarDate, HabitCompletion>{},
     );
 
-    final bool isNowCompleted;
-    if (byDate.containsKey(date)) {
-      byDate.remove(date);
-      isNowCompleted = false;
-    } else {
+    if (completed) {
       byDate[date] = HabitCompletion(
         habitId: habitId,
         date: date,
         completedAt: DateTime.now().toUtc(),
       );
-      isNowCompleted = true;
+    } else {
+      byDate.remove(date);
     }
 
     await _persistAndNotify();
-    return isNowCompleted;
   }
 
   @override

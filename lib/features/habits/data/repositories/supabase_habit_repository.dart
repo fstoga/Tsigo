@@ -135,14 +135,26 @@ final class SupabaseHabitRepository implements HabitRepository {
         .eq('date', isoDate)
         .maybeSingle();
 
-    if (existing != null) {
+    final nextCompleted = existing == null;
+    await setCompletion(habitId, date, completed: nextCompleted);
+    return nextCompleted;
+  }
+
+  @override
+  Future<void> setCompletion(
+    String habitId,
+    CalendarDate date, {
+    required bool completed,
+  }) async {
+    final isoDate = date.toIsoString();
+    if (!completed) {
       await client
           .from(_completionsTable)
           .delete()
           .eq('habit_id', habitId)
           .eq('user_id', userId)
           .eq('date', isoDate);
-      return false;
+      return;
     }
 
     final completion = HabitCompletion(
@@ -152,8 +164,10 @@ final class SupabaseHabitRepository implements HabitRepository {
     );
     await client
         .from(_completionsTable)
-        .insert(HabitMapper.completionToMap(completion, userId: userId));
-    return true;
+        .upsert(
+          HabitMapper.completionToMap(completion, userId: userId),
+          onConflict: 'habit_id,date',
+        );
   }
 
   @override

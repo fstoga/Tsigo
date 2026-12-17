@@ -27,6 +27,7 @@ migrate_working_dir/
 
 # Local runtime environment secrets (use env.example.json as template).
 env.json
+.vercel/
 
 # Flutter/Dart/Pub related
 **/doc/api/
