@@ -12,13 +12,11 @@ final sharedPreferencesProvider = Provider<SharedPreferences>(
   ),
 );
 
-/// Manages persisted user preferences (theme, language, onboarding, and
-/// selected external integrations).
+/// Manages persisted user preferences (theme, language, and onboarding state).
 final class SettingsNotifier extends Notifier<AppSettings> {
   static const String themeKey = 'tsigo_theme_mode';
   static const String languageKey = 'tsigo_language';
   static const String onboardingKey = 'tsigo_onboarding_done';
-  static const String integrationsKey = 'tsigo_integrations';
 
   @override
   AppSettings build() {
@@ -26,15 +24,11 @@ final class SettingsNotifier extends Notifier<AppSettings> {
     final themeName = prefs.getString(themeKey);
     final languageName = prefs.getString(languageKey);
     final onboardingDone = prefs.getBool(onboardingKey) ?? false;
-    final storedIntegrations = prefs.getStringList(integrationsKey);
 
     return AppSettings(
       themeMode: _parseThemeMode(themeName),
       language: _parseLanguage(languageName),
       onboardingCompleted: onboardingDone,
-      enabledIntegrations: storedIntegrations == null
-          ? const <AppIntegration>{AppIntegration.googleCalendar}
-          : _parseIntegrations(storedIntegrations),
     );
   }
 
@@ -50,35 +44,13 @@ final class SettingsNotifier extends Notifier<AppSettings> {
         .setString(languageKey, language.name);
   }
 
-  Future<void> toggleIntegration(AppIntegration integration) async {
-    final next = Set<AppIntegration>.of(state.enabledIntegrations);
-    if (!next.add(integration)) {
-      next.remove(integration);
-    }
-    state = state.copyWith(enabledIntegrations: Set.unmodifiable(next));
-    await ref
-        .read(sharedPreferencesProvider)
-        .setStringList(integrationsKey, next.map((e) => e.name).toList());
+  Future<void> completeOnboarding() async {
+    state = state.copyWith(onboardingCompleted: true);
+    await ref.read(sharedPreferencesProvider).setBool(onboardingKey, true);
   }
 
-  Future<void> completeOnboarding({
-    Set<AppIntegration>? selectedIntegrations,
-  }) async {
-    final nextIntegrations = selectedIntegrations ?? state.enabledIntegrations;
-    state = state.copyWith(
-      onboardingCompleted: true,
-      enabledIntegrations: Set.unmodifiable(nextIntegrations),
-    );
-    final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setBool(onboardingKey, true);
-    await prefs.setStringList(
-      integrationsKey,
-      nextIntegrations.map((e) => e.name).toList(),
-    );
-  }
-
-  /// Re-opens the initial onboarding/sign-in screen (e.g., on sign-out or
-  /// when a guest explicitly taps "Sign in").
+  /// Re-opens the initial welcome/sign-in screen (e.g., on sign-out or when a
+  /// guest explicitly taps "Sign in").
   Future<void> openSignInOnboarding() async {
     state = state.copyWith(onboardingCompleted: false);
     await ref.read(sharedPreferencesProvider).setBool(onboardingKey, false);
@@ -98,16 +70,6 @@ final class SettingsNotifier extends Notifier<AppSettings> {
       'en' => AppLanguage.en,
       _ => AppLanguage.system,
     };
-  }
-
-  static Set<AppIntegration> _parseIntegrations(List<String> names) {
-    final byName = <String, AppIntegration>{
-      for (final item in AppIntegration.values) item.name: item,
-    };
-    return Set<AppIntegration>.unmodifiable({
-      for (final name in names)
-        if (byName[name] != null) byName[name]!,
-    });
   }
 }
 

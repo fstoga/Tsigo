@@ -24,7 +24,7 @@ Future<Widget> _buildTestApp({bool onboardingDone = true}) async {
 }
 
 void main() {
-  testWidgets('completes 2-step onboarding (account -> integrations -> home)', (
+  testWidgets('completes single-step onboarding directly to home', (
     tester,
   ) async {
     await tester.pumpWidget(await _buildTestApp(onboardingDone: false));
@@ -33,20 +33,6 @@ void main() {
     expect(find.text('Bienvenido a Tsigo'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('onboarding-continue-local-button')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Conectá tus apps'), findsOneWidget);
-    expect(find.text('Google Calendar'), findsOneWidget);
-    expect(find.text('Notion'), findsOneWidget);
-    expect(find.text('Slack'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('integration-notion')));
-    await tester.pumpAndSettle();
-
-    final finishButton = find.byKey(const Key('onboarding-finish-button'));
-    await tester.ensureVisible(finishButton);
-    await tester.pumpAndSettle();
-    await tester.tap(finishButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Tsigo'), findsOneWidget);

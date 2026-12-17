@@ -80,8 +80,8 @@ lib/
     │   ├── domain/               # Entidades, HabitFrequency (sealed), HabitStatsCalculator, contrato HabitRepository
     │   ├── data/                 # Mappers, HabitBackupSerializer, LocalHabitRepository, SupabaseHabitRepository
     │   └── presentation/         # Riverpod providers, HabitHeatmap (CustomPainter), pantallas y modales
-    ├── onboarding/               # Flujo inicial en 2 pasos (cuenta + integraciones)
-    └── settings/                 # Ajustes, tema, idioma, 2FA, integraciones y backup JSON
+    ├── onboarding/               # Pantalla inicial de bienvenida e inicio de sesión en 1 paso
+    └── settings/                 # Ajustes, tema, idioma, 2FA y backup JSON
 supabase/migrations/              # Migración SQL de PostgreSQL con RLS y Realtime
 test/                             # 47 tests unitarios, de datos y de widgets
 ```
