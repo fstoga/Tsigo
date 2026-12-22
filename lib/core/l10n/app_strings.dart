@@ -194,6 +194,65 @@ final class AppStrings {
   String get deleteAccountError => isSpanish
       ? 'No se pudo eliminar la cuenta. Revisá tu conexión o intentá de nuevo.'
       : 'Could not delete your account. Check your connection and try again.';
+
+  // Guest limit, quick onboarding guide, swipe actions & streak motivation
+  String get guestLimitTitle => isSpanish
+      ? 'Iniciá sesión para hábitos ilimitados'
+      : 'Sign in for unlimited habits';
+  String get guestLimitBody => isSpanish
+      ? 'Sin cuenta podés crear hasta 2 hábitos. Iniciá sesión gratis con Google o email para sumar todos los que quieras y sincronizar entre tu celu y tu PC (tus 2 hábitos actuales se guardan automáticamente).'
+      : 'You can create up to 2 habits as a guest. Sign in for free with Google or email to add unlimited habits and sync across devices (your 2 current habits are kept automatically).';
+  String get notNow => isSpanish ? 'Ahora no' : 'Not now';
+  String get restDayLabel => isSpanish ? 'Día libre' : 'Rest day';
+  String get undo => isSpanish ? 'Deshacer' : 'Undo';
+  String habitArchivedNotice(String name) =>
+      isSpanish ? '"$name" archivado' : '"$name" archived';
+  String habitUnarchivedNotice(String name) =>
+      isSpanish ? '"$name" restaurado' : '"$name" restored';
+  String get guideStep1 => isSpanish
+      ? 'Creá un hábito y elegí qué días toca'
+      : 'Create a habit and pick its schedule';
+  String get guideStep2 => isSpanish
+      ? 'Tocá el cuadrado del día cuando cumplas'
+      : 'Tap a day square to mark it done';
+  String get guideStep3 => isSpanish
+      ? 'Tocá un hábito para ver rachas · Deslizá para archivar o borrar'
+      : 'Tap a habit for streaks · Swipe to archive or delete';
+  String get quickTipBanner => isSpanish
+      ? 'Tocá un cuadrado para marcar · Tocá el hábito para ver rachas · Deslizá para archivar o borrar'
+      : 'Tap a square to check · Tap a habit for stats · Swipe to archive or delete';
+  String get perfectDayFull => isSpanish ? '¡Día completo!' : 'Perfect day!';
+  String streakCompact(int count, StreakUnit unit) {
+    final suffix = switch (unit) {
+      StreakUnit.days => isSpanish ? 'd' : 'd',
+      StreakUnit.weeks => isSpanish ? 'sem' : 'w',
+    };
+    return '$count$suffix';
+  }
+
+  String nextMilestoneHint(int remaining, int target, StreakUnit unit) {
+    final unitWord = switch (unit) {
+      StreakUnit.days =>
+        isSpanish
+            ? (remaining == 1 ? 'día' : 'días')
+            : (remaining == 1 ? 'day' : 'days'),
+      StreakUnit.weeks =>
+        isSpanish
+            ? (remaining == 1 ? 'semana' : 'semanas')
+            : (remaining == 1 ? 'week' : 'weeks'),
+    };
+    final targetWord = switch (unit) {
+      StreakUnit.days => isSpanish ? 'días' : 'days',
+      StreakUnit.weeks => isSpanish ? 'semanas' : 'weeks',
+    };
+    return isSpanish
+        ? 'Te faltan $remaining $unitWord para tu racha de $target $targetWord'
+        : '$remaining more $unitWord to reach a $target-$targetWord streak';
+  }
+
+  String get newPersonalRecord => isSpanish
+      ? '¡Estás en tu mejor racha personal!'
+      : 'Personal best streak!';
   String get signInWithGoogle =>
       isSpanish ? 'Continuar con Google' : 'Continue with Google';
   String get signInEmail =>
@@ -276,8 +335,17 @@ final class AppStrings {
   String get durationLabel => isSpanish ? 'Duración' : 'Duration';
   String get openInGoogleCalendar =>
       isSpanish ? 'Abrir en Google Calendar' : 'Open in Google Calendar';
-  String get copyIcs =>
-      isSpanish ? 'Copiar .ics (Apple Calendar)' : 'Copy .ics (Apple Calendar)';
+  String get copyIcs => isSpanish
+      ? 'Descargar archivo .ics (app nativa)'
+      : 'Download .ics file (native app)';
+  String get icsDownloaded => isSpanish
+      ? 'Archivo .ics descargado (abrilo para guardarlo en tu calendario)'
+      : '.ics file downloaded (open it to save in your calendar)';
+  String get calendarRepeatLabel => isSpanish ? 'Repetición' : 'Recurrence';
+  String calendarRepeatYear(int year) =>
+      isSpanish ? 'Todo $year' : 'All of $year';
+  String get calendarRepeatForever =>
+      isSpanish ? 'Sin fecha fin' : 'No end date';
   String get icsCopied => isSpanish
       ? 'Evento .ics copiado al portapapeles'
       : '.ics event copied to clipboard';

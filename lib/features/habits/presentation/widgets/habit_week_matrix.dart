@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/date/calendar_date.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
+import 'package:tsigo/features/habits/domain/entities/habit.dart';
 import 'package:tsigo/features/habits/presentation/constants/habit_visuals.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
 
 /// Ultra-fast 5-day routine matrix inspired by iOS habit checklists:
-/// displays every habit alongside five tactile rounded squares so the user
-/// can review and toggle recent days in seconds.
+/// displays every habit alongside five tactile rounded squares, streak flame
+/// indicators, tap-to-expand long names, and WhatsApp/iOS-style swipe actions
+/// for archiving and deleting.
 class HabitWeekMatrix extends StatelessWidget {
   const HabitWeekMatrix({
     super.key,
@@ -16,8 +20,12 @@ class HabitWeekMatrix extends StatelessWidget {
     required this.strings,
     required this.onToggleDate,
     required this.onOpenDetail,
+    required this.onToggleArchive,
+    required this.onConfirmDelete,
     this.onReorder,
     this.scrollController,
+    this.showQuickTip = false,
+    this.onDismissQuickTip,
   });
 
   final List<HabitWithStats> items;
@@ -25,13 +33,18 @@ class HabitWeekMatrix extends StatelessWidget {
   final AppStrings strings;
   final void Function(String habitId, CalendarDate date) onToggleDate;
   final ValueChanged<String> onOpenDetail;
+  final ValueChanged<Habit> onToggleArchive;
+  final Future<void> Function(Habit habit) onConfirmDelete;
   final VoidCallback? onReorder;
   final ScrollController? scrollController;
+  final bool showQuickTip;
+  final VoidCallback? onDismissQuickTip;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tsigoColors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final days = List<CalendarDate>.generate(
       5,
       (i) => today.subtractDays(4 - i),
@@ -44,8 +57,54 @@ class HabitWeekMatrix extends StatelessWidget {
 
     return ListView(
       controller: scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 108 + bottomInset),
       children: [
+        if (showQuickTip) ...[
+          Container(
+            key: const Key('quick-tip-banner'),
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+            decoration: BoxDecoration(
+              color: tokens.subtlePill,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: tokens.cardBorder),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.tips_and_updates_outlined,
+                  size: 16,
+                  color: tokens.accent,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    strings.quickTipBanner,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.35,
+                      color: tokens.mutedText,
+                    ),
+                  ),
+                ),
+                if (onDismissQuickTip != null)
+                  GestureDetector(
+                    key: const Key('dismiss-quick-tip-button'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onDismissQuickTip,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: tokens.mutedText,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
         Padding(
           // Match the card's 1px border + 14px row horizontal padding so each
           // weekday header aligns pixel-perfectly above its column of tiles.
@@ -154,15 +213,18 @@ class HabitWeekMatrix extends StatelessWidget {
                       endIndent: 16,
                       color: tokens.cardBorder.withValues(alpha: 0.7),
                     ),
-                  _MatrixRow(
+                  _SwipeableMatrixRow(
                     item: items[idx],
                     days: days,
                     today: today,
+                    strings: strings,
                     isDark: isDark,
                     tileSize: tileSize,
                     tileGap: tileGap,
                     onToggle: (date) => onToggleDate(items[idx].habit.id, date),
                     onOpenDetail: () => onOpenDetail(items[idx].habit.id),
+                    onToggleArchive: () => onToggleArchive(items[idx].habit),
+                    onConfirmDelete: () => onConfirmDelete(items[idx].habit),
                   ),
                 ],
               ],
@@ -174,90 +236,263 @@ class HabitWeekMatrix extends StatelessWidget {
   }
 }
 
-class _MatrixRow extends StatelessWidget {
-  const _MatrixRow({
+class _SwipeableMatrixRow extends StatefulWidget {
+  const _SwipeableMatrixRow({
     required this.item,
     required this.days,
     required this.today,
+    required this.strings,
     required this.isDark,
     required this.tileSize,
     required this.tileGap,
     required this.onToggle,
     required this.onOpenDetail,
+    required this.onToggleArchive,
+    required this.onConfirmDelete,
   });
 
   final HabitWithStats item;
   final List<CalendarDate> days;
   final CalendarDate today;
+  final AppStrings strings;
   final bool isDark;
   final double tileSize;
   final double tileGap;
   final ValueChanged<CalendarDate> onToggle;
   final VoidCallback onOpenDetail;
+  final VoidCallback onToggleArchive;
+  final Future<void> Function() onConfirmDelete;
+
+  @override
+  State<_SwipeableMatrixRow> createState() => _SwipeableMatrixRowState();
+}
+
+class _SwipeableMatrixRowState extends State<_SwipeableMatrixRow> {
+  bool _nameExpanded = false;
+
+  Color _flameColorFor(int streak) {
+    if (streak >= 30) return const Color(0xFFFB7185);
+    if (streak >= 7) return const Color(0xFFFBBF24);
+    return const Color(0xFFFB923C);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final habit = item.habit;
+    final habit = widget.item.habit;
+    final stats = widget.item.stats;
     final habitColor = Color(habit.colorValue);
+    final tokens = context.tsigoColors;
+    final textDirection = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
 
-    return InkWell(
-      onTap: onOpenDetail,
-      hoverColor: isDark
-          ? Colors.white.withValues(alpha: 0.035)
-          : Colors.black.withValues(alpha: 0.03),
-      splashColor: habitColor.withValues(alpha: 0.08),
-      highlightColor: Colors.transparent,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    return Dismissible(
+      key: ValueKey<String>('swipe-${habit.id}'),
+      dismissThresholds: const <DismissDirection, double>{
+        DismissDirection.startToEnd: 0.32,
+        DismissDirection.endToStart: 0.32,
+      },
+      background: Container(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        color: const Color(0xFFF59E0B).withValues(alpha: 0.22),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: habitColor.withValues(alpha: isDark ? 0.18 : 0.14),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(
-                HabitVisuals.iconFor(habit.iconKey),
-                color: habitColor,
-                size: 17,
-              ),
+            Icon(
+              habit.isArchived
+                  ? Icons.unarchive_outlined
+                  : Icons.archive_outlined,
+              size: 19,
+              color: const Color(0xFFFBBF24),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                habit.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
-                ),
+            const SizedBox(width: 8),
+            Text(
+              habit.isArchived
+                  ? widget.strings.unarchive
+                  : widget.strings.archive,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFFFBBF24),
               ),
-            ),
-            const SizedBox(width: 10),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < days.length; i++) ...[
-                  if (i > 0) SizedBox(width: tileGap),
-                  _MatrixCell(
-                    key: days[i] == today
-                        ? Key('toggle-today-${habit.id}')
-                        : null,
-                    isCompleted: item.completedDates.contains(days[i]),
-                    isToday: days[i] == today,
-                    habitColor: habitColor,
-                    isDark: isDark,
-                    size: tileSize,
-                    onTap: () => onToggle(days[i]),
-                  ),
-                ],
-              ],
             ),
           ],
+        ),
+      ),
+      secondaryBackground: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        color: Theme.of(context).colorScheme.error.withValues(alpha: 0.24),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.strings.delete,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.delete_outline_rounded,
+              size: 19,
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ],
+        ),
+      ),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          widget.onToggleArchive();
+          return false;
+        }
+        await widget.onConfirmDelete();
+        return false;
+      },
+      child: InkWell(
+        onTap: widget.onOpenDetail,
+        hoverColor: widget.isDark
+            ? Colors.white.withValues(alpha: 0.035)
+            : Colors.black.withValues(alpha: 0.03),
+        splashColor: habitColor.withValues(alpha: 0.08),
+        highlightColor: Colors.transparent,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            crossAxisAlignment: _nameExpanded
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: habitColor.withValues(
+                    alpha: widget.isDark ? 0.18 : 0.14,
+                  ),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  HabitVisuals.iconFor(habit.iconKey),
+                  color: habitColor,
+                  size: 17,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const nameStyle = TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
+                    );
+                    final painter = TextPainter(
+                      text: TextSpan(text: habit.name, style: nameStyle),
+                      maxLines: 1,
+                      textDirection: textDirection,
+                      textScaler: textScaler,
+                    )..layout(maxWidth: constraints.maxWidth);
+                    final isTruncated = painter.didExceedMaxLines;
+
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: isTruncated || _nameExpanded
+                          ? () => setState(() => _nameExpanded = !_nameExpanded)
+                          : widget.onOpenDetail,
+                      child: AnimatedSize(
+                        duration: const Duration(milliseconds: 160),
+                        curve: Curves.easeOut,
+                        alignment: Alignment.topLeft,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              habit.name,
+                              maxLines: _nameExpanded ? null : 1,
+                              overflow: _nameExpanded
+                                  ? TextOverflow.visible
+                                  : TextOverflow.ellipsis,
+                              style: nameStyle,
+                            ),
+                            if (stats.currentStreak > 0) ...[
+                              const SizedBox(height: 2),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.local_fire_department_rounded,
+                                    size: 12.5,
+                                    color: _flameColorFor(stats.currentStreak),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    widget.strings.streakCompact(
+                                      stats.currentStreak,
+                                      stats.streakUnit,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: _flameColorFor(
+                                        stats.currentStreak,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < widget.days.length; i++) ...[
+                    if (i > 0) SizedBox(width: widget.tileGap),
+                    Builder(
+                      builder: (context) {
+                        final date = widget.days[i];
+                        final isCompleted = widget.item.completedDates.contains(
+                          date,
+                        );
+                        final isScheduled = habit.frequency.isScheduledOn(date);
+                        final isDisabled = !isScheduled && !isCompleted;
+
+                        return _MatrixCell(
+                          key: date == widget.today
+                              ? Key('toggle-today-${habit.id}')
+                              : null,
+                          isCompleted: isCompleted,
+                          isToday: date == widget.today,
+                          isDisabled: isDisabled,
+                          disabledTooltip: widget.strings.restDayLabel,
+                          habitColor: habitColor,
+                          disabledColor: tokens.futureTile,
+                          mutedDotColor: tokens.mutedText.withValues(
+                            alpha: 0.3,
+                          ),
+                          isDark: widget.isDark,
+                          size: widget.tileSize,
+                          onTap: isDisabled
+                              ? null
+                              : () => widget.onToggle(date),
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -269,7 +504,11 @@ class _MatrixCell extends StatelessWidget {
     super.key,
     required this.isCompleted,
     required this.isToday,
+    required this.isDisabled,
+    required this.disabledTooltip,
     required this.habitColor,
+    required this.disabledColor,
+    required this.mutedDotColor,
     required this.isDark,
     required this.size,
     required this.onTap,
@@ -277,36 +516,57 @@ class _MatrixCell extends StatelessWidget {
 
   final bool isCompleted;
   final bool isToday;
+  final bool isDisabled;
+  final String disabledTooltip;
   final Color habitColor;
+  final Color disabledColor;
+  final Color mutedDotColor;
   final bool isDark;
   final double size;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final box = AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOut,
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: isDisabled
+            ? disabledColor
+            : isCompleted
+            ? habitColor
+            : habitColor.withValues(alpha: isDark ? 0.14 : 0.15),
+        borderRadius: BorderRadius.circular(9),
+        border: isToday && !isCompleted && !isDisabled
+            ? Border.all(color: habitColor.withValues(alpha: 0.85), width: 1.5)
+            : null,
+      ),
+      child: isDisabled
+          ? Center(
+              child: Container(
+                width: 5,
+                height: 2,
+                decoration: BoxDecoration(
+                  color: mutedDotColor,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            )
+          : null,
+    );
+
+    if (isDisabled) {
+      return Tooltip(message: disabledTooltip, child: box);
+    }
+
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: isCompleted
-                ? habitColor
-                : habitColor.withValues(alpha: isDark ? 0.14 : 0.15),
-            borderRadius: BorderRadius.circular(9),
-            border: isToday && !isCompleted
-                ? Border.all(
-                    color: habitColor.withValues(alpha: 0.85),
-                    width: 1.5,
-                  )
-                : null,
-          ),
-        ),
+        child: box,
       ),
     );
   }

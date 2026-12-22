@@ -25,19 +25,15 @@ Future<Widget> _buildTestApp({bool onboardingDone = true}) async {
 }
 
 void main() {
-  testWidgets('completes single-step onboarding directly to home', (
+  testWidgets('launches directly to home with quick 3-step guide', (
     tester,
   ) async {
     await tester.pumpWidget(await _buildTestApp(onboardingDone: false));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bienvenido a Tsigo'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('onboarding-continue-local-button')));
-    await tester.pumpAndSettle();
-
     expect(find.text('Tsigo'), findsOneWidget);
     expect(find.byKey(const Key('load-sample-habits-button')), findsOneWidget);
+    expect(find.text('Creá un hábito y elegí qué días toca'), findsOneWidget);
   });
 
   testWidgets(
@@ -101,7 +97,7 @@ void main() {
     await tester.tap(toggleFinder);
     await tester.pumpAndSettle();
 
-    expect(find.text('1 de 1 hoy'), findsOneWidget);
+    expect(find.textContaining('1 de 1 hoy'), findsOneWidget);
   });
 
   testWidgets('switches UI language live between Spanish and English', (
@@ -175,8 +171,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Pending sync indicator appears subtly with count.
-    expect(find.byKey(const Key('pending-sync-badge')), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
+    final syncBadge = find.byKey(const Key('pending-sync-badge'));
+    expect(syncBadge, findsOneWidget);
+    expect(
+      find.descendant(of: syncBadge, matching: find.text('2')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const Key('load-sample-habits-button')));
     await tester.pumpAndSettle();
@@ -190,5 +190,39 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('3 HÁBITOS'), findsOneWidget);
+
+    // Quick-tip banner shows and can be dismissed.
+    expect(find.byKey(const Key('quick-tip-banner')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('dismiss-quick-tip-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('quick-tip-banner')), findsNothing);
+  });
+
+  testWidgets('blocks clicking unscheduled weekdays on specific-days habits', (
+    tester,
+  ) async {
+    // 2026-12-17 is Thursday; Mon/Wed/Fri habit is NOT scheduled on Thursday.
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'tsigo_language': 'es',
+      'tsigo_onboarding_done': true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          todayProvider.overrideWithValue(CalendarDate(2026, 12, 17)),
+        ],
+        child: const TsigoApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('load-sample-habits-button')));
+    await tester.pumpAndSettle();
+
+    // Sample habit 2 ("Entrenar fuerza") is Mon/Wed/Fri, so Thursday is a rest day.
+    expect(find.byTooltip('Día libre'), findsWidgets);
   });
 }

@@ -33,6 +33,8 @@ class HabitCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final habitColor = Color(habit.colorValue);
     final isDone = stats.isCompletedToday;
+    final isScheduledToday = habit.frequency.isScheduledOn(today);
+    final isTodayDisabled = !isScheduledToday && !isDone;
     final subtitle = habit.description.isNotEmpty
         ? habit.description
         : strings.describeFrequency(habit.frequency);
@@ -152,18 +154,24 @@ class HabitCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Tooltip(
-                      message: isDone ? strings.doneToday : strings.markToday,
+                      message: isTodayDisabled
+                          ? strings.restDayLabel
+                          : isDone
+                          ? strings.doneToday
+                          : strings.markToday,
                       child: GestureDetector(
                         key: Key('toggle-today-${habit.id}'),
                         behavior: HitTestBehavior.opaque,
-                        onTap: onToggleToday,
+                        onTap: isTodayDisabled ? null : onToggleToday,
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 170),
                           curve: Curves.easeOut,
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: isDone
+                            color: isTodayDisabled
+                                ? tokens.futureTile
+                                : isDone
                                 ? habitColor
                                 : habitColor.withValues(
                                     alpha: isDark ? 0.16 : 0.14,
@@ -171,9 +179,13 @@ class HabitCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Icon(
-                            Icons.check_rounded,
+                            isTodayDisabled
+                                ? Icons.remove_rounded
+                                : Icons.check_rounded,
                             size: 20,
-                            color: isDone
+                            color: isTodayDisabled
+                                ? tokens.mutedText.withValues(alpha: 0.45)
+                                : isDone
                                 ? _contrastOn(habitColor)
                                 : habitColor.withValues(alpha: 0.75),
                           ),

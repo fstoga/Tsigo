@@ -42,6 +42,13 @@ void main() {
         GoogleCalendarLinkBuilder.buildRRule(WeeklyGoalFrequency(7)),
         'RRULE:FREQ=DAILY',
       );
+      expect(
+        GoogleCalendarLinkBuilder.buildRRule(
+          SpecificDaysFrequency(const {DateTime.monday, DateTime.wednesday}),
+          untilDate: CalendarDate(2026, 12, 31),
+        ),
+        'RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20261231T235959Z',
+      );
     });
 
     test('builds official Google Calendar template URL without tokens', () {

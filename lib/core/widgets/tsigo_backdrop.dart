@@ -34,7 +34,7 @@ class TsigoBackdrop extends StatelessWidget {
                 colors: <Color>[const Color(0xFFF5F6FA), tokens.canvas],
               ),
       ),
-      child: child,
+      child: SafeArea(child: child),
     );
   }
 }

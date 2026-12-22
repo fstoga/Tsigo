@@ -8,7 +8,9 @@ import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
 import 'package:tsigo/core/widgets/tsigo_backdrop.dart';
 import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
+import 'package:tsigo/features/auth/presentation/widgets/email_auth_dialog.dart';
 import 'package:tsigo/features/habits/data/repositories/offline_first_habit_repository.dart';
+import 'package:tsigo/features/habits/domain/entities/habit.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
 import 'package:tsigo/features/habits/presentation/screens/habit_detail_screen.dart';
 import 'package:tsigo/features/habits/presentation/screens/habit_form_sheet.dart';
@@ -30,13 +32,31 @@ class HabitsScreen extends ConsumerStatefulWidget {
 }
 
 class _HabitsScreenState extends ConsumerState<HabitsScreen> {
+  static const String _quickTipDismissedKey = 'tsigo_quick_tip_dismissed';
+
   _HomeViewMode _viewMode = _HomeViewMode.quickMatrix;
   final ScrollController _scrollController = ScrollController();
+  bool _quickTipDismissed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _quickTipDismissed =
+        ref.read(sharedPreferencesProvider).getBool(_quickTipDismissedKey) ??
+        false;
+  }
 
   @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _dismissQuickTip() async {
+    setState(() => _quickTipDismissed = true);
+    await ref
+        .read(sharedPreferencesProvider)
+        .setBool(_quickTipDismissedKey, true);
   }
 
   void _goHome() {
@@ -82,6 +102,141 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     await actions.reorderHabits(orderedIds);
   }
 
+  Future<void> _handleCreateHabit(
+    BuildContext context, {
+    required int totalHabitCount,
+    required AppStrings strings,
+    required AuthActions authActions,
+    required bool isSignedIn,
+  }) async {
+    if (authActions.isCloudAvailable &&
+        !isSignedIn &&
+        totalHabitCount >= HabitActions.maxGuestHabits) {
+      await _showGuestLimitDialog(context, strings, authActions);
+      return;
+    }
+    await HabitFormDialog.show(context);
+  }
+
+  Future<void> _showGuestLimitDialog(
+    BuildContext context,
+    AppStrings strings,
+    AuthActions authActions,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('guest-limit-dialog'),
+        title: Text(strings.guestLimitTitle),
+        content: Text(strings.guestLimitBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(strings.notNow),
+          ),
+          OutlinedButton(
+            onPressed: () async {
+              Navigator.of(dialogContext).pop();
+              final outcome = await EmailAuthDialog.show(
+                context,
+                strings: strings,
+                isSignUp: true,
+              );
+              if (!context.mounted) return;
+              if (outcome == EmailAuthOutcome.signedIn) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text(strings.signedInSuccess)),
+                );
+              } else if (outcome == EmailAuthOutcome.needsEmailConfirmation) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text(strings.confirmEmailNotice)),
+                );
+              }
+            },
+            child: Text(strings.signUpEmail),
+          ),
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              unawaited(authActions.signInWithGoogle());
+            },
+            icon: const Icon(Icons.login_rounded, size: 17),
+            label: Text(strings.signInWithGoogle),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _handleSwipeArchive(
+    BuildContext context,
+    Habit habit,
+    AppStrings strings,
+    HabitActions actions,
+  ) {
+    final nextArchived = !habit.isArchived;
+    unawaited(actions.setArchived(habit.id, archived: nextArchived));
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            nextArchived
+                ? strings.habitArchivedNotice(habit.name)
+                : strings.habitUnarchivedNotice(habit.name),
+          ),
+          action: SnackBarAction(
+            label: strings.undo,
+            onPressed: () {
+              unawaited(actions.setArchived(habit.id, archived: !nextArchived));
+            },
+          ),
+        ),
+      );
+  }
+
+  Future<void> _handleSwipeDelete(
+    BuildContext context,
+    Habit habit,
+    AppStrings strings,
+    HabitActions actions,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings.deleteHabitTitle),
+        content: Text(strings.deleteHabitConfirm(habit.name)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            key: const Key('confirm-delete-habit-button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(strings.delete),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed ?? false) {
+      try {
+        await actions.deleteHabit(habit.id);
+      } on Object catch (error) {
+        messenger.showSnackBar(SnackBar(content: Text('$error')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
@@ -105,10 +260,20 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     final activeItems = allItems
         .where((item) => !item.habit.isArchived)
         .toList();
-    final completedTodayCount = activeItems
+    final scheduledTodayItems = activeItems
+        .where((item) => item.habit.frequency.isScheduledOn(today))
+        .toList();
+    final progressTarget = scheduledTodayItems.isNotEmpty
+        ? scheduledTodayItems
+        : activeItems;
+    final completedTodayCount = progressTarget
         .where((item) => item.stats.isCompletedToday)
         .length;
+    final isPerfectDay =
+        progressTarget.isNotEmpty &&
+        completedTodayCount == progressTarget.length;
 
+    final mediaPadding = MediaQuery.paddingOf(context);
     final isCompactScreen = MediaQuery.sizeOf(context).width < 460;
 
     return TsigoBackdrop(
@@ -141,38 +306,62 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                   ),
                 ),
               ),
-              if (activeItems.isNotEmpty) ...[
+              if (progressTarget.isNotEmpty) ...[
                 const SizedBox(width: 10),
                 Flexible(
-                  child: Container(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 9,
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: tokens.subtlePill,
+                      color: isPerfectDay
+                          ? const Color(0xFF10D98E).withValues(alpha: 0.16)
+                          : tokens.subtlePill,
                       borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: tokens.cardBorder),
-                    ),
-                    child: Text(
-                      isCompactScreen
-                          ? strings.completedTodayCompact(
-                              completedTodayCount,
-                              activeItems.length,
-                            )
-                          : strings.completedTodaySummary(
-                              completedTodayCount,
-                              activeItems.length,
-                            ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: completedTodayCount == activeItems.length
-                            ? const Color(0xFF10D98E)
-                            : tokens.mutedText,
+                      border: Border.all(
+                        color: isPerfectDay
+                            ? const Color(0xFF10D98E).withValues(alpha: 0.45)
+                            : tokens.cardBorder,
                       ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isPerfectDay) ...[
+                          const Icon(
+                            Icons.local_fire_department_rounded,
+                            size: 13,
+                            color: Color(0xFF10D98E),
+                          ),
+                          const SizedBox(width: 3),
+                        ],
+                        Flexible(
+                          child: Text(
+                            isCompactScreen
+                                ? strings.completedTodayCompact(
+                                    completedTodayCount,
+                                    progressTarget.length,
+                                  )
+                                : isPerfectDay
+                                ? '${strings.completedTodaySummary(completedTodayCount, progressTarget.length)} · ${strings.perfectDayFull}'
+                                : strings.completedTodaySummary(
+                                    completedTodayCount,
+                                    progressTarget.length,
+                                  ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: isPerfectDay
+                                  ? const Color(0xFF10D98E)
+                                  : tokens.mutedText,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -221,59 +410,6 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               ),
               const SizedBox(width: 8),
             ],
-            if (authActions.isCloudAvailable && user == null) ...[
-              if (isCompactScreen)
-                _HeaderCircleButton(
-                  tooltip: strings.signInShort,
-                  icon: Icons.person_outline_rounded,
-                  onTap: () {
-                    ref.read(guestModeProvider.notifier).exitGuestMode();
-                    unawaited(
-                      ref
-                          .read(appSettingsProvider.notifier)
-                          .openSignInOnboarding(),
-                    );
-                  },
-                )
-              else
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    ref.read(guestModeProvider.notifier).exitGuestMode();
-                    unawaited(
-                      ref
-                          .read(appSettingsProvider.notifier)
-                          .openSignInOnboarding(),
-                    );
-                  },
-                  child: Container(
-                    height: 36,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.14),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.person_outline_rounded, size: 16),
-                        const SizedBox(width: 6),
-                        Text(
-                          strings.signInShort,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              const SizedBox(width: 8),
-            ],
             if (hasItems || showArchived) ...[
               _HeaderCircleButton(
                 tooltip: showArchived
@@ -309,8 +445,61 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                     ? const Color(0xFFF8FAFC)
                     : const Color(0xFF111318),
                 iconColor: isDark ? const Color(0xFF0D1017) : Colors.white,
-                onTap: () => unawaited(HabitFormDialog.show(context)),
+                onTap: () => unawaited(
+                  _handleCreateHabit(
+                    context,
+                    totalHabitCount: activeItems.length,
+                    strings: strings,
+                    authActions: authActions,
+                    isSignedIn: user != null,
+                  ),
+                ),
               ),
+            ],
+            if (authActions.isCloudAvailable && user == null) ...[
+              const SizedBox(width: 8),
+              if (isCompactScreen)
+                _HeaderCircleButton(
+                  key: const Key('header-sign-in-button'),
+                  tooltip: strings.signInShort,
+                  icon: Icons.person_outline_rounded,
+                  onTap: () {
+                    ref.read(showSignInScreenProvider.notifier).open();
+                  },
+                )
+              else
+                GestureDetector(
+                  key: const Key('header-sign-in-button'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    ref.read(showSignInScreenProvider.notifier).open();
+                  },
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.person_outline_rounded, size: 16),
+                        const SizedBox(width: 6),
+                        Text(
+                          strings.signInShort,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
             ],
             const SizedBox(width: 14),
           ],
@@ -351,10 +540,22 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                   }
                   return _EmptyHabitsState(
                     strings: strings,
-                    onCreateHabit: () =>
-                        unawaited(HabitFormDialog.show(context)),
+                    onCreateHabit: () => unawaited(
+                      _handleCreateHabit(
+                        context,
+                        totalHabitCount: 0,
+                        strings: strings,
+                        authActions: authActions,
+                        isSignedIn: user != null,
+                      ),
+                    ),
                     onLoadSamples: () => unawaited(
-                      actions.loadSampleHabits(isSpanish: strings.isSpanish),
+                      actions.loadSampleHabits(
+                        isSpanish: strings.isSpanish,
+                        maxCount: (authActions.isCloudAvailable && user == null)
+                            ? HabitActions.maxGuestHabits
+                            : 3,
+                      ),
                     ),
                   );
                 }
@@ -369,6 +570,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                         today: today,
                         strings: strings,
                         scrollController: _scrollController,
+                        showQuickTip: !_quickTipDismissed,
+                        onDismissQuickTip: () => unawaited(_dismissQuickTip()),
                         onReorder: items.length > 1
                             ? () => unawaited(
                                 _openReorderDialog(
@@ -382,6 +585,18 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                         onToggleDate: (id, date) =>
                             unawaited(actions.toggleCompletion(id, date)),
                         onOpenDetail: (id) => _openDetail(context, id),
+                        onToggleArchive: (habit) => _handleSwipeArchive(
+                          context,
+                          habit,
+                          strings,
+                          actions,
+                        ),
+                        onConfirmDelete: (habit) => _handleSwipeDelete(
+                          context,
+                          habit,
+                          strings,
+                          actions,
+                        ),
                       ),
                     ),
                   );
@@ -394,11 +609,17 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final useTwoColumns = constraints.maxWidth >= 760;
+                        final listBottomPad = 108 + mediaPadding.bottom;
 
                         if (!useTwoColumns) {
                           return ListView.separated(
                             controller: _scrollController,
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
+                            padding: EdgeInsets.fromLTRB(
+                              16,
+                              4,
+                              16,
+                              listBottomPad,
+                            ),
                             itemCount: items.length,
                             separatorBuilder: (_, _) =>
                                 const SizedBox(height: 12),
@@ -424,7 +645,12 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                         final cardWidth = (constraints.maxWidth - 46) / 2;
                         return SingleChildScrollView(
                           controller: _scrollController,
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            4,
+                            16,
+                            listBottomPad,
+                          ),
                           child: Wrap(
                             spacing: 14,
                             runSpacing: 14,
@@ -459,7 +685,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: 22,
+                bottom: mediaPadding.bottom + 20,
                 child: Center(
                   child: _FloatingViewSwitcher(
                     mode: _viewMode,
@@ -657,36 +883,75 @@ class _EmptyHabitsState extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tsigoColors;
     return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 330),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          10,
+          24,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 350),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const TsigoLogo(size: 62),
-              const SizedBox(height: 22),
+              const TsigoLogo(size: 52),
+              const SizedBox(height: 14),
               Text(
                 strings.emptyTitle,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 22,
+                  fontSize: 21,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.5,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 strings.emptySubtitle,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 14,
-                  height: 1.45,
+                  fontSize: 13.5,
+                  height: 1.4,
                   color: tokens.mutedText,
                   letterSpacing: -0.1,
                 ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.card,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: tokens.cardBorder),
+                ),
+                child: Column(
+                  children: [
+                    _QuickGuideStep(
+                      number: '1',
+                      text: strings.guideStep1,
+                      accent: const Color(0xFFA3E635),
+                    ),
+                    const SizedBox(height: 7),
+                    _QuickGuideStep(
+                      number: '2',
+                      text: strings.guideStep2,
+                      accent: const Color(0xFF38BDF8),
+                    ),
+                    const SizedBox(height: 7),
+                    _QuickGuideStep(
+                      number: '3',
+                      text: strings.guideStep3,
+                      accent: const Color(0xFFA78BFA),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -696,7 +961,7 @@ class _EmptyHabitsState extends StatelessWidget {
                   label: Text(strings.createFirstHabit),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               TextButton(
                 key: const Key('load-sample-habits-button'),
                 onPressed: onLoadSamples,
@@ -704,7 +969,7 @@ class _EmptyHabitsState extends StatelessWidget {
                   foregroundColor: tokens.mutedText,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 10,
+                    vertical: 8,
                   ),
                 ),
                 child: Text(
@@ -719,6 +984,59 @@ class _EmptyHabitsState extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _QuickGuideStep extends StatelessWidget {
+  const _QuickGuideStep({
+    required this.number,
+    required this.text,
+    required this.accent,
+  });
+
+  final String number;
+  final String text;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(7),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            number,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: accent,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                color: Theme.of(context).colorScheme.onSurface
+                    .withValues(alpha: 0.85),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

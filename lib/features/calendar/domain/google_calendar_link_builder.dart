@@ -21,8 +21,15 @@ abstract final class GoogleCalendarLinkBuilder {
   };
 
   /// Maps a [HabitFrequency] to an RFC-5545 recurrence rule (`RRULE:...`).
-  static String buildRRule(HabitFrequency frequency) {
-    return switch (frequency) {
+  ///
+  /// When [untilDate] is provided (e.g. Dec 31 of the current year), appends
+  /// `;UNTIL=YYYYMMDDT235959Z` so the calendar repeats across every scheduled
+  /// day of that period.
+  static String buildRRule(
+    HabitFrequency frequency, {
+    CalendarDate? untilDate,
+  }) {
+    final base = switch (frequency) {
       DailyFrequency() => 'RRULE:FREQ=DAILY',
       SpecificDaysFrequency(:final weekdays) => _weeklyByDay(weekdays),
       WeeklyGoalFrequency(:final timesPerWeek) =>
@@ -30,6 +37,16 @@ abstract final class GoogleCalendarLinkBuilder {
             ? 'RRULE:FREQ=DAILY'
             : _weeklyByDay(_suggestedWeekdaysForGoal(timesPerWeek)),
     };
+    if (untilDate == null) return base;
+    final until = DateTime.utc(
+      untilDate.year,
+      untilDate.month,
+      untilDate.day,
+      23,
+      59,
+      59,
+    );
+    return '$base;UNTIL=${_formatFloatingDateTime(until)}Z';
   }
 
   /// Generates an official Google Calendar event creation URL with title,
@@ -37,6 +54,7 @@ abstract final class GoogleCalendarLinkBuilder {
   static Uri buildGoogleCalendarUrl({
     required Habit habit,
     required CalendarSchedule schedule,
+    CalendarDate? untilDate,
   }) {
     final start = DateTime.utc(
       schedule.startDate.year,
@@ -60,7 +78,7 @@ abstract final class GoogleCalendarLinkBuilder {
         'details': details,
         'dates':
             '${_formatFloatingDateTime(start)}/${_formatFloatingDateTime(end)}',
-        'recur': buildRRule(habit.frequency),
+        'recur': buildRRule(habit.frequency, untilDate: untilDate),
       },
     );
   }
@@ -71,6 +89,7 @@ abstract final class GoogleCalendarLinkBuilder {
     required Habit habit,
     required CalendarSchedule schedule,
     DateTime? timestampUtc,
+    CalendarDate? untilDate,
   }) {
     final start = DateTime.utc(
       schedule.startDate.year,
@@ -94,7 +113,7 @@ abstract final class GoogleCalendarLinkBuilder {
       ..writeln('DTSTAMP:${_formatFloatingDateTime(stamp)}Z')
       ..writeln('DTSTART:${_formatFloatingDateTime(start)}')
       ..writeln('DTEND:${_formatFloatingDateTime(end)}')
-      ..writeln(buildRRule(habit.frequency))
+      ..writeln(buildRRule(habit.frequency, untilDate: untilDate))
       ..writeln('SUMMARY:${_escapeIcs(habit.name)}')
       ..writeln('DESCRIPTION:${_escapeIcs(description)}')
       ..writeln('END:VEVENT')

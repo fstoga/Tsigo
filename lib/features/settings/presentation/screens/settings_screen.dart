@@ -305,7 +305,7 @@ class SettingsScreen extends ConsumerWidget {
       await authActions.deleteAccount();
       await prefs.remove('tsigo_cache_$userId');
       await prefs.remove('tsigo_queue_$userId');
-      ref.read(guestModeProvider.notifier).exitGuestMode();
+      ref.read(showSignInScreenProvider.notifier).open();
       await settingsNotifier.openSignInOnboarding();
       messenger.showSnackBar(
         SnackBar(content: Text(strings.deleteAccountSuccess)),
@@ -447,8 +447,8 @@ class SettingsScreen extends ConsumerWidget {
                               onPressed: () => unawaited(() async {
                                 await authActions.signOut();
                                 ref
-                                    .read(guestModeProvider.notifier)
-                                    .exitGuestMode();
+                                    .read(showSignInScreenProvider.notifier)
+                                    .open();
                                 await settingsNotifier.openSignInOnboarding();
                                 if (context.mounted) {
                                   Navigator.of(context)

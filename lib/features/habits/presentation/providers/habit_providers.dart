@@ -261,6 +261,9 @@ Set<CalendarDate> _applyOptimistic(
 final class HabitActions {
   const HabitActions(this._ref);
 
+  /// Maximum number of habits allowed before prompting a guest to sign in.
+  static const int maxGuestHabits = 2;
+
   static const Uuid _uuid = Uuid();
   final Ref _ref;
 
@@ -352,12 +355,15 @@ final class HabitActions {
     }
   }
 
-  /// Seeds three realistic sample habits with ~60 days of history so first-time
-  /// visitors (e.g., from LinkedIn/GitHub) can explore Tsigo immediately.
+  /// Seeds realistic sample habits with ~60 days of history so first-time
+  /// visitors can explore Tsigo immediately.
   ///
-  /// Uses [HabitRepository.mergeData] (never destructive replacement) so real
-  /// cloud habits can never be wiped accidentally on a new device.
-  Future<void> loadSampleHabits({required bool isSpanish}) async {
+  /// Respects [maxCount] (e.g. [maxGuestHabits] = 2 in guest mode) and uses
+  /// [HabitRepository.mergeData] so real cloud habits are never overwritten.
+  Future<void> loadSampleHabits({
+    required bool isSpanish,
+    int maxCount = 3,
+  }) async {
     final today = _ref.read(todayProvider);
     final created = today.subtractDays(75);
     final existingCount =
@@ -367,7 +373,7 @@ final class HabitActions {
     final gymId = _uuid.v4();
     final codeId = _uuid.v4();
 
-    final habits = <Habit>[
+    final allHabits = <Habit>[
       Habit(
         id: readId,
         name: isSpanish ? 'Leer 20 minutos' : 'Read 20 minutes',
@@ -410,6 +416,9 @@ final class HabitActions {
       ),
     ];
 
+    final habits = allHabits.take(maxCount).toList(growable: false);
+    final includedIds = habits.map((h) => h.id).toSet();
+
     final completions = <HabitCompletion>[];
     final nowUtc = DateTime.now().toUtc();
 
@@ -448,7 +457,11 @@ final class HabitActions {
       }
     }
 
-    await _repo.mergeData(habits: habits, completions: completions);
+    final filteredCompletions = completions
+        .where((c) => includedIds.contains(c.habitId))
+        .toList(growable: false);
+
+    await _repo.mergeData(habits: habits, completions: filteredCompletions);
     _ref.invalidate(habitsStreamProvider);
     _ref.invalidate(allCompletionsStreamProvider);
   }

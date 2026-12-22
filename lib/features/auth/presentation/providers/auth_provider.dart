@@ -46,21 +46,24 @@ final authUserProvider = NotifierProvider<AuthUserNotifier, User?>(
   AuthUserNotifier.new,
 );
 
-/// Per-session opt-in for guest/local mode when Supabase cloud is configured.
+/// Controls whether the sign-in/welcome screen is currently displayed for a
+/// logged-out visitor.
 ///
-/// Kept in memory (not persisted across visits) so returning without a signed-in
-/// account prompts to sign in instead of silently entering guest mode.
-final class GuestModeNotifier extends Notifier<bool> {
+/// Defaults to `false` so new visitors land directly in Tsigo (guest mode with
+/// up to 2 habits) and can sign in anytime from the header or when adding a 3rd
+/// habit.
+final class ShowSignInScreenNotifier extends Notifier<bool> {
   @override
   bool build() => false;
 
-  void enterGuestMode() => state = true;
-  void exitGuestMode() => state = false;
+  void open() => state = true;
+  void close() => state = false;
 }
 
-final guestModeProvider = NotifierProvider<GuestModeNotifier, bool>(
-  GuestModeNotifier.new,
-);
+final showSignInScreenProvider =
+    NotifierProvider<ShowSignInScreenNotifier, bool>(
+      ShowSignInScreenNotifier.new,
+    );
 
 /// Tracks whether the user just arrived via a Supabase password-recovery
 /// email link (`AuthChangeEvent.passwordRecovery`).

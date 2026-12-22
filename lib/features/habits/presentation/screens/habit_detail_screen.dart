@@ -9,6 +9,8 @@ import 'package:tsigo/core/l10n/app_strings.dart';
 import 'package:tsigo/core/widgets/tsigo_backdrop.dart';
 import 'package:tsigo/features/calendar/presentation/schedule_calendar_dialog.dart';
 import 'package:tsigo/features/habits/domain/entities/habit.dart';
+import 'package:tsigo/features/habits/domain/entities/habit_frequency.dart';
+import 'package:tsigo/features/habits/domain/entities/habit_stats.dart';
 import 'package:tsigo/features/habits/presentation/constants/habit_visuals.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
 import 'package:tsigo/features/habits/presentation/screens/habit_form_sheet.dart';
@@ -128,7 +130,10 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(habit.name, overflow: TextOverflow.ellipsis),
+                child: Tooltip(
+                  message: habit.name,
+                  child: Text(habit.name, overflow: TextOverflow.ellipsis),
+                ),
               ),
             ],
           ),
@@ -175,13 +180,39 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                if (habit.description.isNotEmpty) ...[
-                  Text(
-                    habit.description,
-                    style: TextStyle(fontSize: 14, color: tokens.mutedText),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        habit.name,
+                        style: const TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          height: 1.2,
+                        ),
+                      ),
+                      if (habit.description.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          habit.description,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: tokens.mutedText,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      _StreakMotivationBanner(
+                        stats: stats,
+                        habitColor: habitColor,
+                        strings: strings,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                ],
+                ),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final crossCount = constraints.maxWidth > 540 ? 4 : 2;
@@ -290,6 +321,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                       year: _displayYear,
                       month: _displayMonth,
                       today: today,
+                      frequency: habit.frequency,
                       completedDates: item.completedDates,
                       habitColor: habitColor,
                       strings: strings,
@@ -555,6 +587,7 @@ class _InteractiveMonthCalendar extends StatelessWidget {
     required this.year,
     required this.month,
     required this.today,
+    required this.frequency,
     required this.completedDates,
     required this.habitColor,
     required this.strings,
@@ -566,6 +599,7 @@ class _InteractiveMonthCalendar extends StatelessWidget {
   final int year;
   final int month;
   final CalendarDate today;
+  final HabitFrequency frequency;
   final Set<CalendarDate> completedDates;
   final Color habitColor;
   final AppStrings strings;
@@ -652,20 +686,22 @@ class _InteractiveMonthCalendar extends StatelessWidget {
             final isFuture = date.isAfter(today);
             final isToday = date == today;
             final isDone = completedDates.contains(date);
+            final isScheduled = frequency.isScheduledOn(date);
+            final isDisabled = isFuture || (!isScheduled && !isDone);
 
             return InkWell(
-              onTap: isFuture ? null : () => onToggleDate(date),
+              onTap: isDisabled ? null : () => onToggleDate(date),
               borderRadius: BorderRadius.circular(10),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 140),
                 decoration: BoxDecoration(
                   color: isDone
                       ? habitColor
-                      : isFuture
+                      : isDisabled
                       ? tokens.futureTile
                       : tokens.emptyTile,
                   borderRadius: BorderRadius.circular(10),
-                  border: isToday
+                  border: isToday && !isDisabled
                       ? Border.all(
                           color: isDone
                               ? Theme.of(context).colorScheme.onSurface
@@ -679,14 +715,14 @@ class _InteractiveMonthCalendar extends StatelessWidget {
                     '$day',
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: isDone || isToday
+                      fontWeight: isDone || (isToday && !isDisabled)
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: isDone
                           ? (habitColor.computeLuminance() > 0.45
                                 ? const Color(0xFF0B0E14)
                                 : Colors.white)
-                          : isFuture
+                          : isDisabled
                           ? tokens.mutedText.withValues(alpha: 0.35)
                           : Theme.of(context).colorScheme.onSurface,
                     ),
@@ -697,6 +733,78 @@ class _InteractiveMonthCalendar extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+class _StreakMotivationBanner extends StatelessWidget {
+  const _StreakMotivationBanner({
+    required this.stats,
+    required this.habitColor,
+    required this.strings,
+  });
+
+  final HabitStats stats;
+  final Color habitColor;
+  final AppStrings strings;
+
+  int _nextMilestone(int current, StreakUnit unit) {
+    final milestones = unit == StreakUnit.weeks
+        ? const <int>[2, 4, 8, 12, 26, 52]
+        : const <int>[3, 7, 14, 21, 30, 60, 100, 365];
+    for (final target in milestones) {
+      if (current < target) return target;
+    }
+    return ((current ~/ 100) + 1) * 100;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tsigoColors;
+    final isPersonalRecord =
+        stats.currentStreak >= 3 && stats.currentStreak == stats.bestStreak;
+    final target = _nextMilestone(stats.currentStreak, stats.streakUnit);
+    final remaining = target - stats.currentStreak;
+    final accent = isPersonalRecord ? const Color(0xFFFBBF24) : habitColor;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accent.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isPersonalRecord
+                ? Icons.emoji_events_rounded
+                : Icons.local_fire_department_rounded,
+            size: 14,
+            color: accent,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              isPersonalRecord
+                  ? strings.newPersonalRecord
+                  : strings.nextMilestoneHint(
+                      remaining,
+                      target,
+                      stats.streakUnit,
+                    ),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isPersonalRecord
+                    ? const Color(0xFFFBBF24)
+                    : tokens.mutedText,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

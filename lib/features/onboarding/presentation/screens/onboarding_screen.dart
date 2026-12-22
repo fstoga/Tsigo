@@ -19,12 +19,12 @@ class OnboardingScreen extends ConsumerWidget {
   const OnboardingScreen({super.key});
 
   Future<void> _enterAsGuest(WidgetRef ref) async {
-    ref.read(guestModeProvider.notifier).enterGuestMode();
+    ref.read(showSignInScreenProvider.notifier).close();
     await ref.read(appSettingsProvider.notifier).completeOnboarding();
   }
 
   Future<void> _enterSignedIn(WidgetRef ref) async {
-    ref.read(guestModeProvider.notifier).exitGuestMode();
+    ref.read(showSignInScreenProvider.notifier).close();
     await ref.read(appSettingsProvider.notifier).completeOnboarding();
   }
 

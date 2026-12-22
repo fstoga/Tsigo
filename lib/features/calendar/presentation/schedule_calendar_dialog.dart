@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
+import 'package:tsigo/core/date/calendar_date.dart';
+import 'package:tsigo/features/calendar/data/ics_downloader.dart';
 import 'package:tsigo/features/calendar/domain/calendar_schedule.dart';
 import 'package:tsigo/features/calendar/domain/google_calendar_link_builder.dart';
 import 'package:tsigo/features/habits/domain/entities/habit.dart';
@@ -37,6 +39,13 @@ class _ScheduleCalendarDialogState
 
   TimeOfDay _startTime = const TimeOfDay(hour: 19, minute: 0);
   int _durationMinutes = 30;
+  bool _currentYearOnly = true;
+
+  CalendarDate? _resolveUntilDate() {
+    if (!_currentYearOnly) return null;
+    final today = ref.read(todayProvider);
+    return CalendarDate(today.year, 12, 31);
+  }
 
   Future<void> _pickTime() async {
     final picked = await showTimePicker(
@@ -66,6 +75,7 @@ class _ScheduleCalendarDialogState
     final uri = GoogleCalendarLinkBuilder.buildGoogleCalendarUrl(
       habit: widget.habit,
       schedule: _buildSchedule(),
+      untilDate: _resolveUntilDate(),
     );
     await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (mounted) {
@@ -73,17 +83,32 @@ class _ScheduleCalendarDialogState
     }
   }
 
-  Future<void> _copyIcs() async {
+  Future<void> _downloadOrCopyIcs() async {
     final strings = ref.read(appStringsProvider);
     final ics = GoogleCalendarLinkBuilder.buildIcsEvent(
       habit: widget.habit,
       schedule: _buildSchedule(),
+      untilDate: _resolveUntilDate(),
     );
-    await Clipboard.setData(ClipboardData(text: ics));
+    final safeSlug = widget.habit.name
+        .toLowerCase()
+        .replaceAll(RegExp('[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-|-$'), '');
+    final filename = '${safeSlug.isEmpty ? 'tsigo-habit' : safeSlug}.ics';
+    final downloaded = IcsDownloader.download(
+      filename: filename,
+      icsContent: ics,
+    );
+    if (!downloaded) {
+      await Clipboard.setData(ClipboardData(text: ics));
+    }
     if (!mounted) return;
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(strings.icsCopied)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(downloaded ? strings.icsDownloaded : strings.icsCopied),
+      ),
+    );
   }
 
   @override
@@ -91,7 +116,11 @@ class _ScheduleCalendarDialogState
     final strings = ref.watch(appStringsProvider);
     final tokens = context.tsigoColors;
     final accent = Color(widget.habit.colorValue);
-    final rrule = GoogleCalendarLinkBuilder.buildRRule(widget.habit.frequency);
+    final today = ref.watch(todayProvider);
+    final rrule = GoogleCalendarLinkBuilder.buildRRule(
+      widget.habit.frequency,
+      untilDate: _currentYearOnly ? CalendarDate(today.year, 12, 31) : null,
+    );
     final formattedTime =
         '${_startTime.hour.toString().padLeft(2, '0')}:'
         '${_startTime.minute.toString().padLeft(2, '0')}';
@@ -99,7 +128,7 @@ class _ScheduleCalendarDialogState
     return Dialog(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -227,6 +256,44 @@ class _ScheduleCalendarDialogState
                     ),
                 ],
               ),
+              const SizedBox(height: 14),
+              Text(
+                strings.calendarRepeatLabel,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: tokens.mutedText,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: Text(strings.calendarRepeatYear(today.year)),
+                    selected: _currentYearOnly,
+                    selectedColor: accent.withValues(alpha: 0.22),
+                    backgroundColor: tokens.cardElevated,
+                    checkmarkColor: accent,
+                    side: BorderSide(
+                      color: _currentYearOnly ? accent : tokens.cardBorder,
+                    ),
+                    onSelected: (_) => setState(() => _currentYearOnly = true),
+                  ),
+                  ChoiceChip(
+                    label: Text(strings.calendarRepeatForever),
+                    selected: !_currentYearOnly,
+                    selectedColor: accent.withValues(alpha: 0.22),
+                    backgroundColor: tokens.cardElevated,
+                    checkmarkColor: accent,
+                    side: BorderSide(
+                      color: !_currentYearOnly ? accent : tokens.cardBorder,
+                    ),
+                    onSelected: (_) => setState(() => _currentYearOnly = false),
+                  ),
+                ],
+              ),
               const SizedBox(height: 16),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,8 +332,8 @@ class _ScheduleCalendarDialogState
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   key: const Key('copy-ics-button'),
-                  onPressed: () => unawaited(_copyIcs()),
-                  icon: const Icon(Icons.copy_rounded, size: 17),
+                  onPressed: () => unawaited(_downloadOrCopyIcs()),
+                  icon: const Icon(Icons.download_rounded, size: 17),
                   label: Text(strings.copyIcs),
                 ),
               ),

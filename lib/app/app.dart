@@ -17,17 +17,13 @@ class TsigoApp extends ConsumerWidget {
     final isPasswordRecovery = ref.watch(passwordRecoveryProvider);
     final isCloudAvailable = ref.watch(authActionsProvider).isCloudAvailable;
     final user = ref.watch(authUserProvider);
-    final isGuestSession = ref.watch(guestModeProvider);
+    final showSignInScreen = ref.watch(showSignInScreenProvider);
 
-    final bool showHome;
-    if (isCloudAvailable) {
-      // When Supabase cloud is enabled:
-      // - Signed-in users stay signed in and go straight to HabitsScreen.
-      // - Logged-out visitors see Sign-In first unless they opt into guest mode.
-      showHome = user != null || isGuestSession;
-    } else {
-      showHome = settings.onboardingCompleted;
-    }
+    // Let visitors use Tsigo immediately (up to 2 habits in guest mode) without
+    // forcing a login wall on first launch. The sign-in screen appears only when
+    // requested explicitly (top-right Sign-In button, 3rd habit limit, or sign-out).
+    final shouldShowOnboarding =
+        isCloudAvailable && user == null && showSignInScreen;
 
     return MaterialApp(
       title: 'Tsigo',
@@ -37,9 +33,9 @@ class TsigoApp extends ConsumerWidget {
       themeMode: settings.themeMode,
       home: isPasswordRecovery
           ? const UpdatePasswordScreen()
-          : showHome
-          ? const HabitsScreen()
-          : const OnboardingScreen(),
+          : shouldShowOnboarding
+          ? const OnboardingScreen()
+          : const HabitsScreen(),
     );
   }
 }
