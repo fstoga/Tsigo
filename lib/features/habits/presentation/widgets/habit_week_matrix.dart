@@ -157,34 +157,50 @@ class HabitWeekMatrix extends StatelessWidget {
                     if (i > 0) SizedBox(width: tileGap),
                     SizedBox(
                       width: tileSize,
-                      child: Column(
-                        children: [
-                          Text(
-                            strings.shortWeekday(days[i].weekday),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: days[i] == today
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: days[i] == today
-                                  ? Theme.of(context).colorScheme.onSurface
-                                  : tokens.mutedText,
+                      child: Container(
+                        padding: days[i] == today
+                            ? const EdgeInsets.symmetric(vertical: 3)
+                            : EdgeInsets.zero,
+                        decoration: days[i] == today
+                            ? BoxDecoration(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.1)
+                                    : Colors.black.withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(8),
+                              )
+                            : null,
+                        child: Column(
+                          children: [
+                            Text(
+                              days[i] == today
+                                  ? strings.today.toUpperCase()
+                                  : strings.shortWeekday(days[i].weekday),
+                              style: TextStyle(
+                                fontSize: days[i] == today ? 9 : 10,
+                                fontWeight: days[i] == today
+                                    ? FontWeight.w800
+                                    : FontWeight.w500,
+                                letterSpacing: days[i] == today ? 0.3 : 0,
+                                color: days[i] == today
+                                    ? Theme.of(context).colorScheme.onSurface
+                                    : tokens.mutedText,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            '${days[i].day}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: days[i] == today
-                                  ? FontWeight.w800
-                                  : FontWeight.w500,
-                              color: days[i] == today
-                                  ? Theme.of(context).colorScheme.onSurface
-                                  : tokens.mutedText,
+                            const SizedBox(height: 1),
+                            Text(
+                              '${days[i].day}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: days[i] == today
+                                    ? FontWeight.w800
+                                    : FontWeight.w500,
+                                color: days[i] == today
+                                    ? Theme.of(context).colorScheme.onSurface
+                                    : tokens.mutedText,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -640,6 +656,12 @@ class _MatrixCell extends StatelessWidget {
   final double size;
   final VoidCallback? onTap;
 
+  static Color _contrastOn(Color color) {
+    return color.computeLuminance() > 0.45
+        ? const Color(0xFF0A0A0C)
+        : Colors.white;
+  }
+
   @override
   Widget build(BuildContext context) {
     final box = AnimatedContainer(
@@ -652,24 +674,43 @@ class _MatrixCell extends StatelessWidget {
             ? disabledColor
             : isCompleted
             ? habitColor
-            : habitColor.withValues(alpha: isDark ? 0.14 : 0.15),
+            : isToday
+            ? habitColor.withValues(alpha: isDark ? 0.2 : 0.16)
+            : habitColor.withValues(alpha: isDark ? 0.11 : 0.12),
         borderRadius: BorderRadius.circular(9),
-        border: isToday && !isCompleted && !isDisabled
-            ? Border.all(color: habitColor.withValues(alpha: 0.85), width: 1.5)
-            : null,
+        border: isDisabled || isCompleted
+            ? null
+            : Border.all(
+                color: isToday
+                    ? habitColor.withValues(alpha: 0.9)
+                    : habitColor.withValues(alpha: isDark ? 0.34 : 0.38),
+                width: isToday ? 1.8 : 1.1,
+              ),
       ),
-      child: isDisabled
-          ? Center(
-              child: Container(
+      child: Center(
+        child: isDisabled
+            ? Container(
                 width: 5,
                 height: 2,
                 decoration: BoxDecoration(
                   color: mutedDotColor,
                   borderRadius: BorderRadius.circular(99),
                 ),
-              ),
-            )
-          : null,
+              )
+            : isCompleted
+            ? Icon(
+                Icons.check_rounded,
+                size: size * 0.56,
+                color: _contrastOn(habitColor),
+              )
+            : isToday
+            ? Icon(
+                Icons.check_rounded,
+                size: size * 0.5,
+                color: habitColor.withValues(alpha: isDark ? 0.5 : 0.6),
+              )
+            : null,
+      ),
     );
 
     if (isDisabled) {
