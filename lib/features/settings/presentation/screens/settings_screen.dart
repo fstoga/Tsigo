@@ -271,7 +271,7 @@ class SettingsScreen extends ConsumerWidget {
     final strings = ref.watch(appStringsProvider);
     final tokens = context.tsigoColors;
     final authActions = ref.watch(authActionsProvider);
-    final user = ref.watch(authUserProvider).asData?.value;
+    final user = ref.watch(authUserProvider);
 
     return TsigoBackdrop(
       child: Scaffold(
@@ -403,6 +403,9 @@ class SettingsScreen extends ConsumerWidget {
                                 OutlinedButton.icon(
                                   onPressed: () => unawaited(() async {
                                     await authActions.signOut();
+                                    ref
+                                        .read(guestModeProvider.notifier)
+                                        .exitGuestMode();
                                     await settingsNotifier
                                         .openSignInOnboarding();
                                     if (context.mounted) {

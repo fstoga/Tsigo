@@ -46,7 +46,7 @@ final showArchivedProvider = NotifierProvider<ShowArchivedNotifier, bool>(
 /// user is signed in, or [LocalHabitRepository] in offline/guest mode.
 final habitRepositoryProvider = Provider<HabitRepository>((ref) {
   final client = ref.watch(supabaseClientProvider);
-  final user = ref.watch(authUserProvider).asData?.value;
+  final user = ref.watch(authUserProvider);
 
   if (client != null && user != null) {
     return SupabaseHabitRepository(client: client, userId: user.id);
@@ -126,6 +126,42 @@ final optimisticCompletionsProvider =
       OptimisticCompletionsNotifier.new,
     );
 
+/// Holds habit IDs optimistically hidden while a deletion request settles.
+///
+/// Prevents deleted habits from lingering in Supabase Realtime streams when
+/// PostgreSQL filtered DELETE events don't include `user_id`.
+final class OptimisticDeletedHabitsNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    ref.watch(habitRepositoryProvider);
+    ref.listen<AsyncValue<List<Habit>>>(habitsStreamProvider, (_, next) {
+      final list = next.asData?.value;
+      if (list == null || state.isEmpty) return;
+      final existingIds = list.map((h) => h.id).toSet();
+      final remaining = state.where(existingIds.contains).toSet();
+      if (remaining.length != state.length) {
+        state = Set<String>.unmodifiable(remaining);
+      }
+    });
+    return const <String>{};
+  }
+
+  void markDeleted(String id) {
+    state = Set<String>.unmodifiable(<String>{...state, id});
+  }
+
+  void restore(String id) {
+    if (!state.contains(id)) return;
+    final next = Set<String>.of(state)..remove(id);
+    state = Set<String>.unmodifiable(next);
+  }
+}
+
+final optimisticDeletedHabitsProvider =
+    NotifierProvider<OptimisticDeletedHabitsNotifier, Set<String>>(
+      OptimisticDeletedHabitsNotifier.new,
+    );
+
 /// Combines active/visible habits, completions (merged with 0ms optimistic
 /// overrides), and [HabitStatsCalculator] into a single reactive list.
 final habitSummariesProvider = Provider<AsyncValue<List<HabitWithStats>>>((
@@ -134,6 +170,7 @@ final habitSummariesProvider = Provider<AsyncValue<List<HabitWithStats>>>((
   final habitsAsync = ref.watch(habitsStreamProvider);
   final completionsAsync = ref.watch(allCompletionsStreamProvider);
   final optimistic = ref.watch(optimisticCompletionsProvider);
+  final deletedIds = ref.watch(optimisticDeletedHabitsProvider);
   final today = ref.watch(todayProvider);
 
   return habitsAsync.when(
@@ -145,6 +182,7 @@ final habitSummariesProvider = Provider<AsyncValue<List<HabitWithStats>>>((
         error: AsyncValue<List<HabitWithStats>>.error,
         data: (completionsByHabit) {
           final items = habits
+              .where((habit) => !deletedIds.contains(habit.id))
               .map((habit) {
                 final baseDates =
                     completionsByHabit[habit.id] ?? const <CalendarDate>{};
@@ -217,15 +255,32 @@ final class HabitActions {
       sortOrder: current.length,
     );
     await _repo.saveHabit(habit);
+    _ref.invalidate(habitsStreamProvider);
     return habit;
   }
 
-  Future<void> updateHabit(Habit habit) => _repo.saveHabit(habit);
+  Future<void> updateHabit(Habit habit) async {
+    await _repo.saveHabit(habit);
+    _ref.invalidate(habitsStreamProvider);
+  }
 
-  Future<void> deleteHabit(String id) => _repo.deleteHabit(id);
+  Future<void> deleteHabit(String id) async {
+    final deletedNotifier = _ref.read(optimisticDeletedHabitsProvider.notifier);
+    deletedNotifier.markDeleted(id);
+    try {
+      await _repo.deleteHabit(id);
+      _ref.invalidate(habitsStreamProvider);
+      _ref.invalidate(allCompletionsStreamProvider);
+    } on Object {
+      deletedNotifier.restore(id);
+      rethrow;
+    }
+  }
 
-  Future<void> setArchived(String id, {required bool archived}) =>
-      _repo.setArchived(id, archived: archived);
+  Future<void> setArchived(String id, {required bool archived}) async {
+    await _repo.setArchived(id, archived: archived);
+    _ref.invalidate(habitsStreamProvider);
+  }
 
   Future<bool> toggleCompletion(String habitId, CalendarDate date) async {
     final baseDates =

@@ -113,4 +113,28 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('APPEARANCE'), findsOneWidget);
   });
+
+  testWidgets('deletes a habit from detail screen and removes it immediately', (
+    tester,
+  ) async {
+    await tester.pumpWidget(await _buildTestApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('load-sample-habits-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Leer 20 minutos'), findsOneWidget);
+
+    await tester.tap(find.text('Leer 20 minutos'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('delete-habit-button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('confirm-delete-habit-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Leer 20 minutos'), findsNothing);
+    expect(find.text('Entrenar fuerza'), findsOneWidget);
+  });
 }

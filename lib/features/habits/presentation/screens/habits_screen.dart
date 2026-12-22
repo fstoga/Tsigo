@@ -50,7 +50,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     final tokens = context.tsigoColors;
     final actions = ref.read(habitActionsProvider);
     final authActions = ref.watch(authActionsProvider);
-    final user = ref.watch(authUserProvider).asData?.value;
+    final user = ref.watch(authUserProvider);
 
     final allItems = summariesAsync.asData?.value ?? const <HabitWithStats>[];
     final hasItems = allItems.isNotEmpty;
@@ -118,20 +118,26 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                 _HeaderCircleButton(
                   tooltip: strings.signInShort,
                   icon: Icons.person_outline_rounded,
-                  onTap: () => unawaited(
-                    ref
-                        .read(appSettingsProvider.notifier)
-                        .openSignInOnboarding(),
-                  ),
+                  onTap: () {
+                    ref.read(guestModeProvider.notifier).exitGuestMode();
+                    unawaited(
+                      ref
+                          .read(appSettingsProvider.notifier)
+                          .openSignInOnboarding(),
+                    );
+                  },
                 )
               else
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => unawaited(
-                    ref
-                        .read(appSettingsProvider.notifier)
-                        .openSignInOnboarding(),
-                  ),
+                  onTap: () {
+                    ref.read(guestModeProvider.notifier).exitGuestMode();
+                    unawaited(
+                      ref
+                          .read(appSettingsProvider.notifier)
+                          .openSignInOnboarding(),
+                    );
+                  },
                   child: Container(
                     height: 36,
                     padding: const EdgeInsets.symmetric(horizontal: 12),

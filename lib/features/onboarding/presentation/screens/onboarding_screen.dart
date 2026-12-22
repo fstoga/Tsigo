@@ -18,8 +18,15 @@ import 'package:tsigo/features/habits/presentation/widgets/tsigo_logo.dart';
 class OnboardingScreen extends ConsumerWidget {
   const OnboardingScreen({super.key});
 
-  Future<void> _enterApp(WidgetRef ref) =>
-      ref.read(appSettingsProvider.notifier).completeOnboarding();
+  Future<void> _enterAsGuest(WidgetRef ref) async {
+    ref.read(guestModeProvider.notifier).enterGuestMode();
+    await ref.read(appSettingsProvider.notifier).completeOnboarding();
+  }
+
+  Future<void> _enterSignedIn(WidgetRef ref) async {
+    ref.read(guestModeProvider.notifier).exitGuestMode();
+    await ref.read(appSettingsProvider.notifier).completeOnboarding();
+  }
 
   Future<void> _showEmailModal(
     BuildContext context,
@@ -39,7 +46,7 @@ class OnboardingScreen extends ConsumerWidget {
         messenger.showSnackBar(
           SnackBar(content: Text(strings.signedInSuccess)),
         );
-        await _enterApp(ref);
+        await _enterSignedIn(ref);
       case EmailAuthOutcome.needsEmailConfirmation:
         messenger.showSnackBar(
           SnackBar(content: Text(strings.confirmEmailNotice)),
@@ -54,15 +61,13 @@ class OnboardingScreen extends ConsumerWidget {
     final strings = ref.watch(appStringsProvider);
     final tokens = context.tsigoColors;
     final authActions = ref.watch(authActionsProvider);
-    final user = ref.watch(authUserProvider).asData?.value;
+    final user = ref.watch(authUserProvider);
     final signedInEmail = user?.email ?? user?.id;
 
     // Automatically enter the app when returning from Google OAuth sign-in.
-    ref.listen<AsyncValue<User?>>(authUserProvider, (previous, next) {
-      final prevUser = previous?.asData?.value;
-      final nextUser = next.asData?.value;
-      if (prevUser == null && nextUser != null) {
-        unawaited(_enterApp(ref));
+    ref.listen<User?>(authUserProvider, (previous, next) {
+      if (previous == null && next != null) {
+        unawaited(_enterSignedIn(ref));
       }
     });
 
@@ -110,7 +115,7 @@ class OnboardingScreen extends ConsumerWidget {
                         width: double.infinity,
                         child: FilledButton.icon(
                           key: const Key('onboarding-enter-button'),
-                          onPressed: () => unawaited(_enterApp(ref)),
+                          onPressed: () => unawaited(_enterSignedIn(ref)),
                           icon: const Icon(
                             Icons.arrow_forward_rounded,
                             size: 19,
@@ -173,7 +178,7 @@ class OnboardingScreen extends ConsumerWidget {
                       const SizedBox(height: 12),
                       TextButton(
                         key: const Key('onboarding-continue-local-button'),
-                        onPressed: () => unawaited(_enterApp(ref)),
+                        onPressed: () => unawaited(_enterAsGuest(ref)),
                         style: TextButton.styleFrom(
                           foregroundColor: tokens.mutedText,
                         ),
@@ -187,7 +192,7 @@ class OnboardingScreen extends ConsumerWidget {
                         width: double.infinity,
                         child: FilledButton.icon(
                           key: const Key('onboarding-continue-local-button'),
-                          onPressed: () => unawaited(_enterApp(ref)),
+                          onPressed: () => unawaited(_enterAsGuest(ref)),
                           icon: const Icon(
                             Icons.arrow_forward_rounded,
                             size: 19,

@@ -42,7 +42,9 @@ class HabitWeekMatrix extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 12, left: 2, right: 2),
+          // Match the card's 1px border + 14px row horizontal padding so each
+          // weekday header aligns pixel-perfectly above its column of tiles.
+          padding: const EdgeInsets.only(bottom: 10, left: 15, right: 15),
           child: Row(
             children: [
               Expanded(

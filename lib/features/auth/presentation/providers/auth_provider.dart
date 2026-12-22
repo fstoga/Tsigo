@@ -22,19 +22,44 @@ final supabaseClientProvider = Provider<SupabaseClient?>((ref) {
   return Supabase.instance.client;
 });
 
-/// Emits the authenticated Supabase [User] whenever auth state changes.
-final authUserProvider = StreamProvider<User?>((ref) async* {
-  final client = ref.watch(supabaseClientProvider);
-  if (client == null) {
-    yield null;
-    return;
-  }
+/// Synchronous auth user notifier backed by Supabase's persisted session.
+///
+/// Reading `client.auth.currentUser` immediately in [build] guarantees zero
+/// login-screen flicker when reopening Tsigo with a persisted session on
+/// iPhone PWA or desktop.
+final class AuthUserNotifier extends Notifier<User?> {
+  @override
+  User? build() {
+    final client = ref.watch(supabaseClientProvider);
+    if (client == null) return null;
 
-  yield client.auth.currentUser;
-  await for (final event in client.auth.onAuthStateChange) {
-    yield event.session?.user;
+    final subscription = client.auth.onAuthStateChange.listen((data) {
+      state = data.session?.user;
+    });
+    ref.onDispose(subscription.cancel);
+    return client.auth.currentUser;
   }
-});
+}
+
+final authUserProvider = NotifierProvider<AuthUserNotifier, User?>(
+  AuthUserNotifier.new,
+);
+
+/// Per-session opt-in for guest/local mode when Supabase cloud is configured.
+///
+/// Kept in memory (not persisted across visits) so returning without a signed-in
+/// account prompts to sign in instead of silently entering guest mode.
+final class GuestModeNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void enterGuestMode() => state = true;
+  void exitGuestMode() => state = false;
+}
+
+final guestModeProvider = NotifierProvider<GuestModeNotifier, bool>(
+  GuestModeNotifier.new,
+);
 
 /// Tracks whether the user just arrived via a Supabase password-recovery
 /// email link (`AuthChangeEvent.passwordRecovery`).

@@ -112,5 +112,8 @@ create policy "Users can delete their own completions"
   using (auth.uid() = user_id);
 
 -- Enable Supabase Realtime so changes sync live between iPhone (PWA) and PC.
+-- REPLICA IDENTITY FULL ensures filtered DELETE events include `user_id`.
+alter table public.habits replica identity full;
+alter table public.habit_completions replica identity full;
 alter publication supabase_realtime add table public.habits;
 alter publication supabase_realtime add table public.habit_completions;

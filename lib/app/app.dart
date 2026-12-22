@@ -15,6 +15,19 @@ class TsigoApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appSettingsProvider);
     final isPasswordRecovery = ref.watch(passwordRecoveryProvider);
+    final isCloudAvailable = ref.watch(authActionsProvider).isCloudAvailable;
+    final user = ref.watch(authUserProvider);
+    final isGuestSession = ref.watch(guestModeProvider);
+
+    final bool showHome;
+    if (isCloudAvailable) {
+      // When Supabase cloud is enabled:
+      // - Signed-in users stay signed in and go straight to HabitsScreen.
+      // - Logged-out visitors see Sign-In first unless they opt into guest mode.
+      showHome = user != null || isGuestSession;
+    } else {
+      showHome = settings.onboardingCompleted;
+    }
 
     return MaterialApp(
       title: 'Tsigo',
@@ -24,7 +37,7 @@ class TsigoApp extends ConsumerWidget {
       themeMode: settings.themeMode,
       home: isPasswordRecovery
           ? const UpdatePasswordScreen()
-          : settings.onboardingCompleted
+          : showHome
           ? const HabitsScreen()
           : const OnboardingScreen(),
     );

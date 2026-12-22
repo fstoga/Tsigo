@@ -46,6 +46,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
   }
 
   Future<void> _confirmDelete(Habit habit, AppStrings strings) async {
+    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -57,6 +58,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
             child: Text(strings.cancel),
           ),
           FilledButton(
+            key: const Key('confirm-delete-habit-button'),
             onPressed: () => Navigator.of(context).pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
@@ -69,9 +71,15 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     );
 
     if (confirmed ?? false) {
-      await ref.read(habitActionsProvider).deleteHabit(habit.id);
+      final actions = ref.read(habitActionsProvider);
+      final deleteFuture = actions.deleteHabit(habit.id);
       if (mounted) {
         Navigator.of(context).pop();
+      }
+      try {
+        await deleteFuture;
+      } on Object catch (error) {
+        messenger.showSnackBar(SnackBar(content: Text('$error')));
       }
     }
   }
@@ -151,6 +159,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
               ),
             ),
             IconButton(
+              key: const Key('delete-habit-button'),
               tooltip: strings.delete,
               onPressed: () => unawaited(_confirmDelete(habit, strings)),
               icon: Icon(
