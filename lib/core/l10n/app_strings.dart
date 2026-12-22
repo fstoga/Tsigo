@@ -317,6 +317,11 @@ final class AppStrings {
   String get passwordUpdatedSuccess => isSpanish
       ? 'Contraseña actualizada correctamente'
       : 'Password updated successfully';
+  String get authLinkFailedTitle =>
+      isSpanish ? 'No se pudo abrir el enlace' : 'Could not verify reset link';
+  String get authLinkFailedBody => isSpanish
+      ? 'El enlace venció o se abrió en el navegador interno del correo. Abrilo en el mismo navegador (Chrome o Safari) donde pediste el cambio, o solicitá un enlace nuevo desde Iniciar sesión.'
+      : 'This link expired or opened inside your mail app\'s browser. Open it in the same browser (Chrome or Safari) where you requested the reset, or request a new link from Sign in.';
   String get changePassword =>
       isSpanish ? 'Cambiar contraseña' : 'Change password';
   String get dataAndBackup => isSpanish ? 'Datos y respaldo' : 'Data & backup';

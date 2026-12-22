@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/core/auth/session_marker.dart';
 import 'package:tsigo/core/config/supabase_config.dart';
 
@@ -65,13 +67,23 @@ final showSignInScreenProvider =
       ShowSignInScreenNotifier.new,
     );
 
+/// Set in `main()` when Tsigo launches from a password-recovery callback URL
+/// (catching cases where `Supabase.initialize()` fires `passwordRecovery`
+/// before `runApp()` mounts Riverpod listeners).
+final initialPasswordRecoveryProvider = Provider<bool>((ref) => false);
+
+/// Set in `main()` when an email auth/recovery link expired or failed PKCE
+/// verification (e.g. opened in Gmail's in-app browser instead of Safari/Chrome).
+final initialAuthLinkErrorProvider = Provider<bool>((ref) => false);
+
 /// Tracks whether the user just arrived via a Supabase password-recovery
 /// email link (`AuthChangeEvent.passwordRecovery`).
 final class PasswordRecoveryNotifier extends Notifier<bool> {
   @override
   bool build() {
+    final initial = ref.watch(initialPasswordRecoveryProvider);
     final client = ref.watch(supabaseClientProvider);
-    if (client == null) return false;
+    if (client == null) return initial;
 
     final subscription = client.auth.onAuthStateChange.listen((data) {
       if (data.event == AuthChangeEvent.passwordRecovery) {
@@ -81,7 +93,7 @@ final class PasswordRecoveryNotifier extends Notifier<bool> {
       }
     });
     ref.onDispose(subscription.cancel);
-    return false;
+    return initial;
   }
 
   void clear() => state = false;
@@ -94,9 +106,12 @@ final passwordRecoveryProvider =
 
 /// Encapsulates Supabase authentication and optional TOTP 2FA operations.
 final class AuthActions {
-  const AuthActions(this._client);
+  const AuthActions(this._client, this._prefs);
+
+  static const String pendingPasswordResetKey = 'tsigo_pending_password_reset';
 
   final SupabaseClient? _client;
+  final SharedPreferences _prefs;
 
   bool get isCloudAvailable => _client != null;
 
@@ -105,6 +120,7 @@ final class AuthActions {
     required String password,
   }) async {
     final client = _requireClient();
+    await _prefs.setBool(pendingPasswordResetKey, false);
     SessionMarker.markActive();
     await client.auth.signInWithPassword(email: email, password: password);
   }
@@ -119,6 +135,7 @@ final class AuthActions {
     required String password,
   }) async {
     final client = _requireClient();
+    await _prefs.setBool(pendingPasswordResetKey, false);
     SessionMarker.markActive();
     final response = await client.auth.signUp(
       email: email,
@@ -131,6 +148,10 @@ final class AuthActions {
   /// Sends a password recovery link to [email].
   Future<void> sendPasswordReset(String email) async {
     final client = _requireClient();
+    // Remember that the user initiated a password reset so returning via PKCE
+    // `?code=...` always opens UpdatePasswordScreen even if Supabase fires the
+    // recovery event during `Supabase.initialize()` before widgets mount.
+    await _prefs.setBool(pendingPasswordResetKey, true);
     await client.auth.resetPasswordForEmail(
       email,
       redirectTo: SupabaseConfig.effectiveRedirectUrl,
@@ -141,10 +162,12 @@ final class AuthActions {
   Future<void> updatePassword(String newPassword) async {
     final client = _requireClient();
     await client.auth.updateUser(UserAttributes(password: newPassword));
+    await _prefs.setBool(pendingPasswordResetKey, false);
   }
 
   Future<void> signInWithGoogle() async {
     final client = _requireClient();
+    await _prefs.setBool(pendingPasswordResetKey, false);
     SessionMarker.markActive();
     await client.auth.signInWithOAuth(
       OAuthProvider.google,
@@ -225,5 +248,8 @@ final class AuthActions {
 }
 
 final authActionsProvider = Provider<AuthActions>((ref) {
-  return AuthActions(ref.watch(supabaseClientProvider));
+  return AuthActions(
+    ref.watch(supabaseClientProvider),
+    ref.watch(sharedPreferencesProvider),
+  );
 });

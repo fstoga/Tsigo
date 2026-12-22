@@ -44,6 +44,34 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     _quickTipDismissed =
         ref.read(sharedPreferencesProvider).getBool(_quickTipDismissedKey) ??
         false;
+    if (ref.read(initialAuthLinkErrorProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final strings = ref.read(appStringsProvider);
+        unawaited(
+          showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(strings.authLinkFailedTitle),
+              content: Text(strings.authLinkFailedBody),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: Text(strings.cancel),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                    ref.read(showSignInScreenProvider.notifier).open();
+                  },
+                  child: Text(strings.signInShort),
+                ),
+              ],
+            ),
+          ),
+        );
+      });
+    }
   }
 
   @override

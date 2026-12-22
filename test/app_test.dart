@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsigo/app/app.dart';
 import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/core/date/calendar_date.dart';
+import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tsigo/features/habits/data/repositories/offline_first_habit_repository.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
 
@@ -231,4 +232,28 @@ void main() {
     expect(find.text('No tenés hábitos archivados'), findsOneWidget);
     expect(find.text('Leer 20 minutos'), findsNothing);
   });
+
+  testWidgets(
+    'opens UpdatePasswordScreen immediately on password recovery launch',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'tsigo_language': 'es',
+        'tsigo_onboarding_done': true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            initialPasswordRecoveryProvider.overrideWithValue(true),
+          ],
+          child: const TsigoApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Definí tu nueva contraseña'), findsOneWidget);
+    },
+  );
 }
