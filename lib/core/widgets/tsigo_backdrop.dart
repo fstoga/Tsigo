@@ -44,7 +44,7 @@ class TsigoBackdrop extends StatelessWidget {
       child: SafeArea(
         minimum: EdgeInsets.only(
           top: needsAndroidPwaTopFallback ? 28 : 0,
-          bottom: needsAndroidPwaBottomFallback ? 12 : 0,
+          bottom: needsAndroidPwaBottomFallback ? 52 : 0,
         ),
         child: child,
       ),

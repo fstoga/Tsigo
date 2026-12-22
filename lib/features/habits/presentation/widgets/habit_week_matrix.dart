@@ -364,7 +364,9 @@ class _SwipeableMatrixRowState extends State<_SwipeableMatrixRow>
                 _SwipeActionTile(
                   key: Key('swipe-archive-${habit.id}'),
                   width: _actionTrayWidth / 2,
-                  color: const Color(0xFFD97706),
+                  color: habit.isArchived
+                      ? const Color(0xFF059669) // Emerald green for Restore
+                      : const Color(0xFF475569), // Slate blue-gray for Archive
                   icon: habit.isArchived
                       ? Icons.unarchive_outlined
                       : Icons.archive_outlined,
@@ -489,32 +491,60 @@ class _SwipeableMatrixRowState extends State<_SwipeableMatrixRow>
                                           : TextOverflow.ellipsis,
                                       style: nameStyle,
                                     ),
-                                    if (stats.currentStreak > 0) ...[
+                                    if (habit.isArchived ||
+                                        stats.currentStreak > 0) ...[
                                       const SizedBox(height: 2),
                                       Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(
-                                            Icons.local_fire_department_rounded,
-                                            size: 12.5,
-                                            color: _flameColorFor(
-                                              stats.currentStreak,
+                                          if (habit.isArchived) ...[
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 5,
+                                                    vertical: 1,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: tokens.subtlePill,
+                                                borderRadius:
+                                                    BorderRadius.circular(5),
+                                              ),
+                                              child: Text(
+                                                widget.strings.archivedBadge,
+                                                style: TextStyle(
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: tokens.mutedText,
+                                                ),
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 2),
-                                          Text(
-                                            widget.strings.streakCompact(
-                                              stats.currentStreak,
-                                              stats.streakUnit,
-                                            ),
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
+                                            if (stats.currentStreak > 0)
+                                              const SizedBox(width: 6),
+                                          ],
+                                          if (stats.currentStreak > 0) ...[
+                                            Icon(
+                                              Icons
+                                                  .local_fire_department_rounded,
+                                              size: 12.5,
                                               color: _flameColorFor(
                                                 stats.currentStreak,
                                               ),
                                             ),
-                                          ),
+                                            const SizedBox(width: 2),
+                                            Text(
+                                              widget.strings.streakCompact(
+                                                stats.currentStreak,
+                                                stats.streakUnit,
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: _flameColorFor(
+                                                  stats.currentStreak,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ],
