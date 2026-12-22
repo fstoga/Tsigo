@@ -273,6 +273,19 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
+                    child: _WeekdayConsistencySection(
+                      completionsByWeekday: stats.completionsByWeekday,
+                      completionsThisMonth: stats.completionsThisMonth,
+                      bestWeekday: stats.bestWeekday,
+                      habitColor: habitColor,
+                      strings: strings,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
                     child: _InteractiveMonthCalendar(
                       year: _displayYear,
                       month: _displayMonth,
@@ -349,6 +362,190 @@ class _StatCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _WeekdayConsistencySection extends StatelessWidget {
+  const _WeekdayConsistencySection({
+    required this.completionsByWeekday,
+    required this.completionsThisMonth,
+    required this.bestWeekday,
+    required this.habitColor,
+    required this.strings,
+  });
+
+  final Map<int, int> completionsByWeekday;
+  final int completionsThisMonth;
+  final int? bestWeekday;
+  final Color habitColor;
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tsigoColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    var maxCount = 0;
+    for (final count in completionsByWeekday.values) {
+      if (count > maxCount) maxCount = count;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                strings.weekdayConsistency,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                _DetailPill(
+                  label: '${strings.thisMonth}: $completionsThisMonth',
+                  color: tokens.mutedText,
+                  isDark: isDark,
+                ),
+                if (bestWeekday != null)
+                  _DetailPill(
+                    label:
+                        '${strings.bestWeekdayLabel}: ${strings.shortWeekday(bestWeekday!)}',
+                    color: habitColor,
+                    isDark: isDark,
+                  ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 98,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (
+                var day = DateTime.monday;
+                day <= DateTime.sunday;
+                day++
+              ) ...[
+                if (day > DateTime.monday) const SizedBox(width: 8),
+                Expanded(
+                  child: _WeekdayBar(
+                    label: strings.shortWeekday(day),
+                    count: completionsByWeekday[day] ?? 0,
+                    maxCount: maxCount,
+                    isBest: bestWeekday == day && maxCount > 0,
+                    habitColor: habitColor,
+                    isDark: isDark,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DetailPill extends StatelessWidget {
+  const _DetailPill({
+    required this.label,
+    required this.color,
+    required this.isDark,
+  });
+
+  final String label;
+  final Color color;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.14 : 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class _WeekdayBar extends StatelessWidget {
+  const _WeekdayBar({
+    required this.label,
+    required this.count,
+    required this.maxCount,
+    required this.isBest,
+    required this.habitColor,
+    required this.isDark,
+  });
+
+  final String label;
+  final int count;
+  final int maxCount;
+  final bool isBest;
+  final Color habitColor;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tsigoColors;
+    final fraction = maxCount == 0 ? 0.0 : (count / maxCount);
+    final barHeight = count == 0 ? 6.0 : (12.0 + fraction * 36.0);
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Text(
+          '$count',
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: isBest ? FontWeight.w700 : FontWeight.w500,
+            color: isBest ? habitColor : tokens.mutedText,
+          ),
+        ),
+        const SizedBox(height: 4),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          height: barHeight,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: count == 0
+                ? (isDark
+                      ? Colors.white.withValues(alpha: 0.07)
+                      : tokens.emptyTile)
+                : habitColor.withValues(alpha: isBest ? 1.0 : 0.55),
+            borderRadius: BorderRadius.circular(6),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: isBest ? FontWeight.w700 : FontWeight.w500,
+            color: isBest
+                ? Theme.of(context).colorScheme.onSurface
+                : tokens.mutedText,
+          ),
+        ),
+      ],
     );
   }
 }

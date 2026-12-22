@@ -184,16 +184,28 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: tokens.accent,
-          foregroundColor: Colors.white,
+          backgroundColor: isDark
+              ? const Color(0xFFF8FAFC)
+              : const Color(0xFF111318),
+          foregroundColor: isDark
+              ? const Color(0xFF0D1017)
+              : const Color(0xFFFFFFFF),
+          disabledBackgroundColor: isDark
+              ? Colors.white.withValues(alpha: 0.14)
+              : Colors.black.withValues(alpha: 0.12),
+          disabledForegroundColor: isDark
+              ? Colors.white.withValues(alpha: 0.4)
+              : Colors.black.withValues(alpha: 0.35),
           elevation: 0,
           textStyle: const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 15,
-            letterSpacing: -0.2,
+            fontFamily: 'Inter',
+            fontFamilyFallback: fontFallback,
+            fontWeight: FontWeight.w700,
+            fontSize: 14.5,
+            letterSpacing: -0.25,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         ),

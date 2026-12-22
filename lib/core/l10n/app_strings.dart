@@ -49,9 +49,23 @@ final class AppStrings {
       isSpanish ? '$done de $total hoy' : '$done of $total today';
   String completedTodayCompact(int done, int total) => '$done/$total';
   String get last5Days => isSpanish ? 'Últimos 5 días' : 'Last 5 days';
-  String get gridViewTooltip => isSpanish ? 'Vista de grillas' : 'Heatmap view';
+  String get homeViewTooltip => isSpanish ? 'Portada' : 'Home';
+  String get gridViewTooltip =>
+      isSpanish ? 'Hábito por hábito' : 'Habit heatmaps';
   String get quickViewTooltip =>
       isSpanish ? 'Vista rápida (5 días)' : 'Quick 5-day view';
+  String get todayProgressTitle =>
+      isSpanish ? 'Progreso de hoy' : 'Today’s progress';
+  String get allDoneToday =>
+      isSpanish ? '¡Todo listo por hoy!' : 'All done for today!';
+  String get average30Days => isSpanish ? 'Promedio 30d' : '30d average';
+  String get topActiveStreak => isSpanish ? 'Mayor racha' : 'Top streak';
+  String get viewHeatmapsLink =>
+      isSpanish ? 'Ver grillas hábito por hábito' : 'View habit heatmaps';
+  String get thisMonth => isSpanish ? 'Este mes' : 'This month';
+  String get bestWeekdayLabel => isSpanish ? 'Mejor día' : 'Best day';
+  String get weekdayConsistency =>
+      isSpanish ? 'Consistencia por día' : 'By day of week';
   String habitsCountLabel(int count) => isSpanish
       ? '$count ${count == 1 ? 'HÁBITO' : 'HÁBITOS'}'
       : '$count ${count == 1 ? 'HABIT' : 'HABITS'}';
@@ -355,6 +369,50 @@ final class AppStrings {
       'Dec',
     ];
     return (isSpanish ? es : en)[month - 1];
+  }
+
+  String fullWeekday(int isoWeekday) {
+    const es = <String>[
+      'Lunes',
+      'Martes',
+      'Miércoles',
+      'Jueves',
+      'Viernes',
+      'Sábado',
+      'Domingo',
+    ];
+    const en = <String>[
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    return (isSpanish ? es : en)[isoWeekday - 1];
+  }
+
+  String formatTodayHeading(int year, int month, int day, int isoWeekday) {
+    final weekdayName = fullWeekday(isoWeekday);
+    if (isSpanish) {
+      const months = <String>[
+        'enero',
+        'febrero',
+        'marzo',
+        'abril',
+        'mayo',
+        'junio',
+        'julio',
+        'agosto',
+        'septiembre',
+        'octubre',
+        'noviembre',
+        'diciembre',
+      ];
+      return '$weekdayName, $day de ${months[month - 1]}';
+    }
+    return '$weekdayName, ${shortMonth(month)} $day';
   }
 
   String fullMonthYear(int year, int month) {

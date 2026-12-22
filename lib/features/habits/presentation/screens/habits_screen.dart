@@ -12,15 +12,15 @@ import 'package:tsigo/features/habits/presentation/providers/habit_providers.dar
 import 'package:tsigo/features/habits/presentation/screens/habit_detail_screen.dart';
 import 'package:tsigo/features/habits/presentation/screens/habit_form_sheet.dart';
 import 'package:tsigo/features/habits/presentation/widgets/habit_card.dart';
+import 'package:tsigo/features/habits/presentation/widgets/habit_home_overview.dart';
 import 'package:tsigo/features/habits/presentation/widgets/habit_week_matrix.dart';
 import 'package:tsigo/features/habits/presentation/widgets/tsigo_logo.dart';
 import 'package:tsigo/features/settings/presentation/screens/settings_screen.dart';
 
-enum _HomeViewMode { heatmapCards, quickMatrix }
+enum _HomeViewMode { homeOverview, heatmapCards, quickMatrix }
 
-/// Main screen with iOS-clean OLED aesthetic, circular header controls,
-/// floating view-mode pill (Heatmap cards <-> 5-day quick matrix), and a
-/// minimalist empty state.
+/// Main screen with a minimalist Home cover, habit-by-habit heatmap cards,
+/// and a 5-day quick matrix switched via the bottom frosted pill.
 class HabitsScreen extends ConsumerStatefulWidget {
   const HabitsScreen({super.key});
 
@@ -29,7 +29,7 @@ class HabitsScreen extends ConsumerStatefulWidget {
 }
 
 class _HabitsScreenState extends ConsumerState<HabitsScreen> {
-  _HomeViewMode _viewMode = _HomeViewMode.heatmapCards;
+  _HomeViewMode _viewMode = _HomeViewMode.homeOverview;
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -39,8 +39,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   }
 
   void _goHome() {
-    if (_viewMode != _HomeViewMode.heatmapCards) {
-      setState(() => _viewMode = _HomeViewMode.heatmapCards);
+    if (_viewMode != _HomeViewMode.homeOverview) {
+      setState(() => _viewMode = _HomeViewMode.homeOverview);
     }
     if (ref.read(showArchivedProvider)) {
       ref.read(showArchivedProvider.notifier).reset();
@@ -73,6 +73,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     final showArchived = ref.watch(showArchivedProvider);
     final summariesAsync = ref.watch(habitSummariesProvider);
     final tokens = context.tsigoColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final actions = ref.read(habitActionsProvider);
     final authActions = ref.watch(authActionsProvider);
     final user = ref.watch(authUserProvider);
@@ -147,7 +148,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: completedTodayCount == activeItems.length
-                            ? const Color(0xFFA3E635)
+                            ? const Color(0xFF10D98E)
                             : tokens.mutedText,
                       ),
                     ),
@@ -241,8 +242,10 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                 key: const Key('new-habit-fab'),
                 tooltip: strings.newHabit,
                 icon: Icons.add_rounded,
-                filledColor: tokens.accent,
-                iconColor: Colors.white,
+                filledColor: isDark
+                    ? const Color(0xFFF8FAFC)
+                    : const Color(0xFF111318),
+                iconColor: isDark ? const Color(0xFF0D1017) : Colors.white,
                 onTap: () => unawaited(HabitFormDialog.show(context)),
               ),
             ],
@@ -271,8 +274,30 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                   );
                 }
 
+                if (_viewMode == _HomeViewMode.homeOverview) {
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: HabitHomeOverview(
+                        items: items,
+                        today: today,
+                        strings: strings,
+                        scrollController: _scrollController,
+                        onToggleToday: (id) =>
+                            unawaited(actions.toggleCompletion(id, today)),
+                        onOpenDetail: (id) => _openDetail(context, id),
+                        onOpenHeatmaps: () => setState(
+                          () => _viewMode = _HomeViewMode.heatmapCards,
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
                 if (_viewMode == _HomeViewMode.quickMatrix) {
-                  return Center(
+                  return Align(
+                    alignment: Alignment.topCenter,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 680),
                       child: HabitWeekMatrix(
@@ -473,6 +498,14 @@ class _FloatingViewSwitcher extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               _SwitcherPillItem(
+                key: const Key('view-mode-home'),
+                tooltip: strings.homeViewTooltip,
+                icon: Icons.home_rounded,
+                selected: mode == _HomeViewMode.homeOverview,
+                onTap: () => onChanged(_HomeViewMode.homeOverview),
+              ),
+              const SizedBox(width: 4),
+              _SwitcherPillItem(
                 key: const Key('view-mode-heatmap'),
                 tooltip: strings.gridViewTooltip,
                 icon: Icons.grid_view_rounded,
@@ -523,7 +556,7 @@ class _SwitcherPillItem extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
-          width: 48,
+          width: 46,
           height: 36,
           decoration: BoxDecoration(
             color: selected

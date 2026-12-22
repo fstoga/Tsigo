@@ -63,6 +63,11 @@ void main() {
       expect(stats.bestStreak, 3);
       expect(stats.isCompletedToday, isTrue);
       expect(stats.completionsThisWeek, 3);
+      expect(stats.completionsThisMonth, 3);
+      expect(stats.completionsByWeekday[DateTime.monday], 1);
+      expect(stats.completionsByWeekday[DateTime.tuesday], 1);
+      expect(stats.completionsByWeekday[DateTime.wednesday], 1);
+      expect(stats.bestWeekday, DateTime.monday);
     });
 
     test('preserves active streak during today grace period', () {

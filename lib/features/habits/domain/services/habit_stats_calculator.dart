@@ -19,6 +19,26 @@ abstract final class HabitStatsCalculator {
     final completionsThisWeek = completedDates
         .where((date) => date.startOfWeek == currentWeekStart)
         .length;
+    final completionsThisMonth = completedDates
+        .where((date) => date.year == today.year && date.month == today.month)
+        .length;
+
+    final byWeekday = <int, int>{
+      for (var day = DateTime.monday; day <= DateTime.sunday; day++) day: 0,
+    };
+    for (final date in completedDates) {
+      byWeekday[date.weekday] = (byWeekday[date.weekday] ?? 0) + 1;
+    }
+
+    int? bestWeekday;
+    var bestWeekdayCount = 0;
+    for (var day = DateTime.monday; day <= DateTime.sunday; day++) {
+      final count = byWeekday[day] ?? 0;
+      if (count > bestWeekdayCount) {
+        bestWeekdayCount = count;
+        bestWeekday = day;
+      }
+    }
 
     final (currentStreak, bestStreak, streakUnit) = switch (habit.frequency) {
       DailyFrequency() => (
@@ -44,12 +64,15 @@ abstract final class HabitStatsCalculator {
       streakUnit: streakUnit,
       totalCompletions: completedDates.length,
       completionsThisWeek: completionsThisWeek,
+      completionsThisMonth: completionsThisMonth,
       completionRate30Days: _completionRate30Days(
         habit: habit,
         completedDates: completedDates,
         today: today,
       ),
       isCompletedToday: completedDates.contains(today),
+      completionsByWeekday: Map<int, int>.unmodifiable(byWeekday),
+      bestWeekday: bestWeekday,
     );
   }
 
