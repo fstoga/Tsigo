@@ -12,12 +12,13 @@ import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
 /// Result returned when [EmailAuthDialog] closes.
 enum EmailAuthOutcome { signedIn, needsEmailConfirmation, cancelled }
 
-/// Unified, reusable email/password authentication modal shared by Onboarding
-/// and Settings (DRY).
+/// Unified, reusable email/password authentication modal shared by Onboarding,
+/// HabitsScreen, and Settings (DRY).
 ///
 /// Features inline error & success feedback inside the modal, show/hide
 /// password toggle, NIST-aligned password strength meter on sign-up, and
-/// password recovery on sign-in.
+/// in-app 6-digit OTP password recovery (works reliably on iPhone PWA even
+/// when Gmail opens links in another browser).
 class EmailAuthDialog extends ConsumerStatefulWidget {
   const EmailAuthDialog({
     super.key,
@@ -48,9 +49,11 @@ class EmailAuthDialog extends ConsumerStatefulWidget {
 class _EmailAuthDialogState extends ConsumerState<EmailAuthDialog> {
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _codeCtrl = TextEditingController();
 
   bool _submitting = false;
   bool _obscurePassword = true;
+  bool _recoveryCodeMode = false;
   String? _errorMessage;
   String? _infoMessage;
 
@@ -58,6 +61,7 @@ class _EmailAuthDialogState extends ConsumerState<EmailAuthDialog> {
   void dispose() {
     _emailCtrl.dispose();
     _passCtrl.dispose();
+    _codeCtrl.dispose();
     super.dispose();
   }
 
@@ -69,6 +73,12 @@ class _EmailAuthDialogState extends ConsumerState<EmailAuthDialog> {
     if (lower.contains('invalid login credentials') ||
         lower.contains('invalid_credentials')) {
       return strings.invalidCredentialsError;
+    }
+    if (lower.contains('token has expired') ||
+        lower.contains('otp_expired') ||
+        lower.contains('invalid token') ||
+        lower.contains('invalid otp')) {
+      return strings.invalidRecoveryCodeError;
     }
     if (lower.contains('email not confirmed')) {
       return strings.emailNotConfirmedError;
@@ -88,6 +98,11 @@ class _EmailAuthDialogState extends ConsumerState<EmailAuthDialog> {
   }
 
   Future<void> _submit() async {
+    if (_recoveryCodeMode) {
+      await _verifyRecoveryCode();
+      return;
+    }
+
     final email = _emailCtrl.text.trim();
     final password = _passCtrl.text;
     final strings = widget.strings;
@@ -191,6 +206,42 @@ class _EmailAuthDialogState extends ConsumerState<EmailAuthDialog> {
     }
   }
 
+  Future<void> _verifyRecoveryCode() async {
+    final email = _emailCtrl.text.trim();
+    final code = _codeCtrl.text.trim();
+    final strings = widget.strings;
+
+    if (code.length < 6) {
+      setState(() {
+        _errorMessage = strings.invalidRecoveryCodeError;
+      });
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await ref
+          .read(authActionsProvider)
+          .verifyPasswordResetCode(email: email, code: code);
+      ref.read(passwordRecoveryProvider.notifier).enterRecovery();
+      ref.read(showSignInScreenProvider.notifier).close();
+      if (mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _errorMessage = _friendlyError(error);
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = widget.strings;
@@ -223,7 +274,13 @@ class _EmailAuthDialogState extends ConsumerState<EmailAuthDialog> {
     };
 
     return AlertDialog(
-      title: Text(widget.isSignUp ? strings.signUpEmail : strings.signInEmail),
+      title: Text(
+        _recoveryCodeMode
+            ? strings.recoveryCodeTitle
+            : widget.isSignUp
+            ? strings.signUpEmail
+            : strings.signInEmail,
+      ),
       content: SizedBox(
         width: 390,
         child: SingleChildScrollView(
@@ -247,135 +304,166 @@ class _EmailAuthDialogState extends ConsumerState<EmailAuthDialog> {
                 ),
                 const SizedBox(height: 14),
               ],
-              TextField(
-                controller: _emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autofocus: true,
-                onChanged: (_) {
-                  if (_errorMessage != null || _infoMessage != null) {
-                    setState(() {
-                      _errorMessage = null;
-                      _infoMessage = null;
-                    });
-                  }
-                },
-                decoration: InputDecoration(labelText: strings.emailLabel),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _passCtrl,
-                obscureText: _obscurePassword,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => unawaited(_submit()),
-                onChanged: (_) => setState(() => _errorMessage = null),
-                decoration: InputDecoration(
-                  labelText: strings.passwordLabel,
-                  suffixIcon: IconButton(
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 20,
-                      color: tokens.mutedText,
+              if (_recoveryCodeMode) ...[
+                TextField(
+                  key: const Key('recovery-otp-field'),
+                  controller: _codeCtrl,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  autofocus: true,
+                  maxLength: 8,
+                  onSubmitted: (_) => unawaited(_verifyRecoveryCode()),
+                  onChanged: (_) => setState(() => _errorMessage = null),
+                  decoration: InputDecoration(
+                    labelText: strings.recoveryCodeLabel,
+                    hintText: '123456',
+                    counterText: '',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _submitting
+                        ? null
+                        : () => unawaited(_resetPassword()),
+                    child: Text(
+                      strings.resendCodeAction,
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ),
                 ),
-              ),
-              if (!widget.isSignUp) ...[
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: _submitting
-                            ? null
-                            : () => unawaited(
-                                ref
-                                    .read(appSettingsProvider.notifier)
-                                    .setKeepSignedIn(
-                                      value: !ref
-                                          .read(appSettingsProvider)
-                                          .keepSignedIn,
-                                    ),
-                              ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Checkbox(
-                              value: ref
-                                  .watch(appSettingsProvider)
-                                  .keepSignedIn,
-                              onChanged: _submitting
-                                  ? null
-                                  : (checked) => unawaited(
-                                      ref
-                                          .read(appSettingsProvider.notifier)
-                                          .setKeepSignedIn(
-                                            value: checked ?? true,
-                                          ),
-                                    ),
-                              visualDensity: VisualDensity.compact,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                            ),
-                            Flexible(
-                              child: Text(
-                                strings.keepSignedInLabel,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: tokens.mutedText,
+              ] else ...[
+                TextField(
+                  controller: _emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofocus: true,
+                  onChanged: (_) {
+                    if (_errorMessage != null || _infoMessage != null) {
+                      setState(() {
+                        _errorMessage = null;
+                        _infoMessage = null;
+                      });
+                    }
+                  },
+                  decoration: InputDecoration(labelText: strings.emailLabel),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _passCtrl,
+                  obscureText: _obscurePassword,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => unawaited(_submit()),
+                  onChanged: (_) => setState(() => _errorMessage = null),
+                  decoration: InputDecoration(
+                    labelText: strings.passwordLabel,
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 20,
+                        color: tokens.mutedText,
+                      ),
+                    ),
+                  ),
+                ),
+                if (!widget.isSignUp) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: _submitting
+                              ? null
+                              : () => unawaited(
+                                  ref
+                                      .read(appSettingsProvider.notifier)
+                                      .setKeepSignedIn(
+                                        value: !ref
+                                            .read(appSettingsProvider)
+                                            .keepSignedIn,
+                                      ),
+                                ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Checkbox(
+                                value: ref
+                                    .watch(appSettingsProvider)
+                                    .keepSignedIn,
+                                onChanged: _submitting
+                                    ? null
+                                    : (checked) => unawaited(
+                                        ref
+                                            .read(appSettingsProvider.notifier)
+                                            .setKeepSignedIn(
+                                              value: checked ?? true,
+                                            ),
+                                      ),
+                                visualDensity: VisualDensity.compact,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(5),
                                 ),
                               ),
-                            ),
-                          ],
+                              Flexible(
+                                child: Text(
+                                  strings.keepSignedInLabel,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: tokens.mutedText,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    TextButton(
-                      onPressed: _submitting
-                          ? null
-                          : () => unawaited(_resetPassword()),
-                      child: Text(
-                        strings.forgotPassword,
-                        style: const TextStyle(fontSize: 12),
+                      TextButton(
+                        onPressed: _submitting
+                            ? null
+                            : () => unawaited(_resetPassword()),
+                        child: Text(
+                          strings.forgotPassword,
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ),
+                    ],
+                  ),
+                ],
+                if (showMeter) ...[
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 5,
+                      color: barColor,
+                      backgroundColor: tokens.emptyTile,
                     ),
-                  ],
-                ),
-              ],
-              if (showMeter) ...[
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 5,
-                    color: barColor,
-                    backgroundColor: tokens.emptyTile,
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: barColor,
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: barColor,
+                    ),
                   ),
-                ),
-              ],
-              if (widget.isSignUp) ...[
-                const SizedBox(height: 6),
-                Text(
-                  strings.passwordRequirements,
-                  style: TextStyle(fontSize: 11.5, color: tokens.mutedText),
-                ),
+                ],
+                if (widget.isSignUp) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    strings.passwordRequirements,
+                    style: TextStyle(fontSize: 11.5, color: tokens.mutedText),
+                  ),
+                ],
               ],
             ],
           ),
@@ -385,10 +473,24 @@ class _EmailAuthDialogState extends ConsumerState<EmailAuthDialog> {
         TextButton(
           onPressed: _submitting
               ? null
-              : () => Navigator.of(context).pop(EmailAuthOutcome.cancelled),
-          child: Text(strings.cancel),
+              : () {
+                  if (_recoveryCodeMode) {
+                    setState(() {
+                      _recoveryCodeMode = false;
+                      _errorMessage = null;
+                      _infoMessage = null;
+                      _codeCtrl.clear();
+                    });
+                  } else {
+                    Navigator.of(context).pop(EmailAuthOutcome.cancelled);
+                  }
+                },
+          child: Text(
+            _recoveryCodeMode ? strings.backToSignIn : strings.cancel,
+          ),
         ),
         FilledButton(
+          key: const Key('email-auth-submit-button'),
           onPressed: _submitting ? null : () => unawaited(_submit()),
           child: _submitting
               ? const SizedBox(
@@ -400,7 +502,11 @@ class _EmailAuthDialogState extends ConsumerState<EmailAuthDialog> {
                   ),
                 )
               : Text(
-                  widget.isSignUp ? strings.signUpEmail : strings.signInEmail,
+                  _recoveryCodeMode
+                      ? strings.verifyCodeAction
+                      : widget.isSignUp
+                      ? strings.signUpEmail
+                      : strings.signInEmail,
                 ),
         ),
       ],

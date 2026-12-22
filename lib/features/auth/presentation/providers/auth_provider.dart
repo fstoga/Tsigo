@@ -96,6 +96,7 @@ final class PasswordRecoveryNotifier extends Notifier<bool> {
     return initial;
   }
 
+  void enterRecovery() => state = true;
   void clear() => state = false;
 }
 
@@ -155,6 +156,22 @@ final class AuthActions {
     await client.auth.resetPasswordForEmail(
       email,
       redirectTo: SupabaseConfig.effectiveRedirectUrl,
+    );
+  }
+
+  /// Verifies a 6-digit recovery OTP code emailed by Supabase and establishes
+  /// a password-recovery session directly inside the current app/PWA without
+  /// relying on cross-browser PKCE links.
+  Future<void> verifyPasswordResetCode({
+    required String email,
+    required String code,
+  }) async {
+    final client = _requireClient();
+    SessionMarker.markActive();
+    await client.auth.verifyOTP(
+      type: OtpType.recovery,
+      email: email.trim(),
+      token: code.trim(),
     );
   }
 

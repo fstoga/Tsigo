@@ -281,8 +281,21 @@ final class AppStrings {
   String get forgotPassword =>
       isSpanish ? '¿Olvidaste tu contraseña?' : 'Forgot password?';
   String get passwordResetSent => isSpanish
-      ? 'Te enviamos un enlace para restablecer tu contraseña'
-      : 'We sent you a password reset link';
+      ? 'Te enviamos un enlace a tu correo para restablecer tu contraseña'
+      : 'We sent a password reset link to your email';
+  String get recoveryCodeTitle =>
+      isSpanish ? 'Recuperar contraseña' : 'Reset password';
+  String recoveryCodeSentTo(String email) => isSpanish
+      ? 'Ingresá el código de 6 dígitos que enviamos a $email'
+      : 'Enter the 6-digit code we sent to $email';
+  String get recoveryCodeLabel =>
+      isSpanish ? 'Código de 6 dígitos' : '6-digit code';
+  String get verifyCodeAction => isSpanish ? 'Verificar código' : 'Verify code';
+  String get resendCodeAction => isSpanish ? 'Reenviar código' : 'Resend code';
+  String get invalidRecoveryCodeError => isSpanish
+      ? 'El código es incorrecto o venció. Revisá el correo o pedí uno nuevo.'
+      : 'Code is invalid or expired. Check your email or request a new one.';
+  String get backToSignIn => isSpanish ? 'Volver' : 'Back';
   String get enterEmailFirst => isSpanish
       ? 'Ingresá tu email primero para recuperar la contraseña'
       : 'Enter your email first to reset your password';
