@@ -54,25 +54,21 @@ void main() {
       await tester.tap(find.byKey(const Key('load-sample-habits-button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Progreso de hoy'), findsOneWidget);
+      expect(find.text('3 HÁBITOS'), findsOneWidget);
       expect(find.text('Leer 20 minutos'), findsOneWidget);
       expect(find.text('Entrenar fuerza'), findsOneWidget);
       expect(find.text('Practicar inglés / código'), findsOneWidget);
 
+      // Switch to habit-by-habit heatmap cards view.
       await tester.tap(find.byKey(const Key('view-mode-heatmap')));
       await tester.pumpAndSettle();
-      expect(find.text('Progreso de hoy'), findsNothing);
+      expect(find.text('3 HÁBITOS'), findsNothing);
       expect(find.text('Leer 20 minutos'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('view-mode-matrix')));
-      await tester.pumpAndSettle();
-      expect(find.text('3 HÁBITOS'), findsOneWidget);
-
-      // Tapping the Tsigo logo returns directly to the minimalist Home cover.
+      // Tapping the Tsigo logo returns directly to the 5-day Quick Matrix Home.
       await tester.tap(find.byKey(const Key('tsigo-home-logo')));
       await tester.pumpAndSettle();
-      expect(find.text('3 HÁBITOS'), findsNothing);
-      expect(find.text('Progreso de hoy'), findsOneWidget);
+      expect(find.text('3 HÁBITOS'), findsOneWidget);
     },
   );
 
@@ -105,7 +101,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('1 de 1 hoy'), findsOneWidget);
-    expect(find.text('1 día'), findsAtLeastNWidgets(1));
   });
 
   testWidgets('switches UI language live between Spanish and English', (

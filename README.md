@@ -18,15 +18,15 @@
 
 - **Sin paywalls ni límites de hábitos:** creá todos los hábitos que necesites con color e ícono personalizado.
 - **Heatmaps de alto rendimiento (`CustomPainter`):** grilla por semanas ISO con **gradualidad de color por densidad de racha** (4 niveles de luminosidad), vista de 26 semanas en tarjeta y vista anual de 52 semanas en detalle.
-- **Dos modos de visualización en la pantalla principal:**
-  - **Tarjetas con Heatmaps** (tinte ambiental por hábito + botón rápido de hoy).
-  - **Vista rápida de últimos 5 días** (matriz compacta para marcar toda tu rutina en segundos).
+- **Portada minimalista + dos vistas en la pantalla principal:**
+  - **Vista rápida de últimos 5 días (Home por defecto):** matriz compacta para entrar, marcar tu rutina y salir sin distracciones.
+  - **Tarjetas con Heatmaps:** tinte ambiental por hábito, racha actual y acceso al detalle completo (estadísticas mensuales, consistencia por día de la semana y calendario interactivo).
 - **3 tipos de frecuencia con rachas inteligentes:**
   - **Diario** (con período de gracia durante el día actual).
   - **Días específicos** (ej. Lun/Mié/Vie — los días libres nunca rompen la racha).
   - **Meta semanal** (ej. 3 veces/semana — racha medida en semanas consecutivas).
 - **Calendario mensual interactivo:** tocá cualquier día pasado o actual para registrar o corregir completados.
-- **Sincronización en la nube + Modo local:** funciona sin registro en modo local (`SharedPreferences`) y sincroniza en tiempo real entre dispositivos con **Supabase (PostgreSQL + Realtime)** al iniciar sesión.
+- **Arquitectura Offline-First con sincronización en la nube:** podés crear hábitos y marcar días incluso **sin Wi-Fi ni datos móviles**. Los cambios se guardan al instante en caché local (`SharedPreferences`) con una **cola persistente (*Outbox Queue*)** y se sincronizan automáticamente con **Supabase (PostgreSQL + Realtime)** apenas vuelve la conexión. También funciona sin registro en modo local.
 - **Agenda en Google Calendar y Apple Calendar (`.ics`):** genera reglas recurrentes estándar **RFC-5545 (`RRULE`)** bajo principio de mínimo privilegio (sin almacenar tokens de Google).
 - **Backup portable JSON:** exportá e importá tu historial completo con validación de esquema (`schemaVersion: 1`).
 - **Interfaz bilingüe (Español / English)** y tema **OLED Dark / Light** con cambio en vivo.
@@ -48,10 +48,10 @@ flowchart LR
 | **Pureza de dominio** | `domain/` no importa Flutter ni Supabase; usa primitivos (`colorValue`, `iconKey`) y es 100% testeable en aislamiento. |
 | **Value Object (DDD)** | `CalendarDate` encapsula fechas `YYYY-MM-DD` delegando aritmética a UTC para evitar bugs por cambios de horario (DST). |
 | **Algebraic Data Types (Dart 3)** | `sealed class HabitFrequency` garantiza exhaustividad en tiempo de compilación en todos los `switch` de dominio, datos y UI. |
-| **Dependency Inversion & Strategy** | `HabitRepository` permite alternar automáticamente entre `LocalHabitRepository` (invitado) y `SupabaseHabitRepository` (nube) sin cambiar las pantallas. |
+| **Dependency Inversion, Strategy & Decorator** | `HabitRepository` permite combinar `LocalHabitRepository` y `SupabaseHabitRepository` dentro del Decorator `OfflineFirstHabitRepository` (caché local 0 ms + cola FIFO *Outbox* persistente) sin modificar ninguna pantalla. |
 | **Integridad relacional + RLS** | Esquema SQL versionado en [`supabase/migrations/`](supabase/migrations/20261216_001_initial_schema.sql) con clave primaria compuesta `(habit_id, date)`, `ON DELETE CASCADE`, `CHECK` constraints y **Row Level Security (`auth.uid() = user_id`)**. |
 | **Rendimiento UI & Optimistic UI** | `TsigoLogo` y `HabitHeatmap` se dibujan con `CustomPainter` + `RepaintBoundary` (1 widget en lugar de 364 por grilla), y las marcaciones aplican **Optimistic UI (0 ms)** con escrituras idempotentes (`upsert`/`delete`) y rollback automático ante fallos de red. |
-| **Testing automatizado & CI/CD** | 47 tests unitarios, de integración de datos y de widgets en [ci.yml](.github/workflows/ci.yml), más despliegue continuo a Vercel en [deploy.yml](.github/workflows/deploy.yml). |
+| **Testing automatizado & CI/CD** | 50 tests unitarios, de integración Offline-First y de widgets en [ci.yml](.github/workflows/ci.yml), más despliegue continuo a Vercel en [deploy.yml](.github/workflows/deploy.yml). |
 
 ---
 
@@ -78,12 +78,12 @@ lib/
     ├── calendar/                 # Generador RFC-5545 RRULE, Google Calendar URL y .ics
     ├── habits/
     │   ├── domain/               # Entidades, HabitFrequency (sealed), HabitStatsCalculator, contrato HabitRepository
-    │   ├── data/                 # Mappers, HabitBackupSerializer, LocalHabitRepository, SupabaseHabitRepository
+    │   ├── data/                 # Mappers, BackupSerializer, Local, Supabase y OfflineFirstHabitRepository (Outbox)
     │   └── presentation/         # Riverpod providers, HabitHeatmap (CustomPainter), pantallas y modales
     ├── onboarding/               # Pantalla inicial de bienvenida e inicio de sesión en 1 paso
     └── settings/                 # Ajustes, tema, idioma, 2FA y backup JSON
 supabase/migrations/              # Migración SQL de PostgreSQL con RLS y Realtime
-test/                             # 47 tests unitarios, de datos y de widgets
+test/                             # 50 tests unitarios, de datos Offline-First y de widgets
 ```
 
 ---
@@ -129,8 +129,8 @@ flutter test
 ## 🗺️ Roadmap
 
 - [x] Arquitectura Clean Architecture por features + linter estricto
-- [x] Motor de dominio con 3 frecuencias, rachas y 47 tests automatizados
-- [x] Persistencia dual (Local + Supabase PostgreSQL con RLS y Realtime)
+- [x] Motor de dominio con 3 frecuencias, rachas y 50 tests automatizados
+- [x] Arquitectura Offline-First (caché local + Outbox Queue persistente + Supabase PostgreSQL con RLS y Realtime)
 - [x] Interfaz OLED estilo iOS, heatmaps `CustomPainter` con gradualidad y vista rápida de 5 días
 - [x] Integración Google Calendar (`RRULE`) y Apple Calendar (`.ics`)
 - [x] Seguridad: OAuth PKCE, política de contraseñas, 2FA TOTP opcional, recuperación de clave, `SECURITY.md` y CI

@@ -5,6 +5,7 @@ import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/core/date/calendar_date.dart';
 import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tsigo/features/habits/data/repositories/local_habit_repository.dart';
+import 'package:tsigo/features/habits/data/repositories/offline_first_habit_repository.dart';
 import 'package:tsigo/features/habits/data/repositories/supabase_habit_repository.dart';
 import 'package:tsigo/features/habits/data/services/habit_backup_serializer.dart';
 import 'package:tsigo/features/habits/domain/entities/habit.dart';
@@ -43,17 +44,27 @@ final showArchivedProvider = NotifierProvider<ShowArchivedNotifier, bool>(
   ShowArchivedNotifier.new,
 );
 
-/// Strategy-pattern provider: returns [SupabaseHabitRepository] when a cloud
-/// user is signed in, or [LocalHabitRepository] in offline/guest mode.
+/// Strategy-pattern provider: returns [OfflineFirstHabitRepository] (local
+/// cache + durable sync queue + Supabase Realtime) when a cloud user is signed
+/// in, or [LocalHabitRepository] in guest mode.
 final habitRepositoryProvider = Provider<HabitRepository>((ref) {
   final client = ref.watch(supabaseClientProvider);
   final user = ref.watch(authUserProvider);
+  final prefs = ref.watch(sharedPreferencesProvider);
 
   if (client != null && user != null) {
-    return SupabaseHabitRepository(client: client, userId: user.id);
+    final offlineFirst = OfflineFirstHabitRepository(
+      local: LocalHabitRepository(prefs, storageKey: 'tsigo_cache_${user.id}'),
+      remote: SupabaseHabitRepository(client: client, userId: user.id),
+      prefs: prefs,
+      queueKey: 'tsigo_queue_${user.id}',
+    );
+    ref.onDispose(() {
+      unawaited(offlineFirst.dispose());
+    });
+    return offlineFirst;
   }
 
-  final prefs = ref.watch(sharedPreferencesProvider);
   final localRepo = LocalHabitRepository(prefs);
   ref.onDispose(() {
     unawaited(localRepo.dispose());

@@ -12,15 +12,14 @@ import 'package:tsigo/features/habits/presentation/providers/habit_providers.dar
 import 'package:tsigo/features/habits/presentation/screens/habit_detail_screen.dart';
 import 'package:tsigo/features/habits/presentation/screens/habit_form_sheet.dart';
 import 'package:tsigo/features/habits/presentation/widgets/habit_card.dart';
-import 'package:tsigo/features/habits/presentation/widgets/habit_home_overview.dart';
 import 'package:tsigo/features/habits/presentation/widgets/habit_week_matrix.dart';
 import 'package:tsigo/features/habits/presentation/widgets/tsigo_logo.dart';
 import 'package:tsigo/features/settings/presentation/screens/settings_screen.dart';
 
-enum _HomeViewMode { homeOverview, heatmapCards, quickMatrix }
+enum _HomeViewMode { quickMatrix, heatmapCards }
 
-/// Main screen with a minimalist Home cover, habit-by-habit heatmap cards,
-/// and a 5-day quick matrix switched via the bottom frosted pill.
+/// Main screen with the minimalist 5-day Quick Matrix as default Home ("mark
+/// and go") and a secondary habit-by-habit heatmap grid view.
 class HabitsScreen extends ConsumerStatefulWidget {
   const HabitsScreen({super.key});
 
@@ -29,7 +28,7 @@ class HabitsScreen extends ConsumerStatefulWidget {
 }
 
 class _HabitsScreenState extends ConsumerState<HabitsScreen> {
-  _HomeViewMode _viewMode = _HomeViewMode.homeOverview;
+  _HomeViewMode _viewMode = _HomeViewMode.quickMatrix;
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -39,8 +38,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   }
 
   void _goHome() {
-    if (_viewMode != _HomeViewMode.homeOverview) {
-      setState(() => _viewMode = _HomeViewMode.homeOverview);
+    if (_viewMode != _HomeViewMode.quickMatrix) {
+      setState(() => _viewMode = _HomeViewMode.quickMatrix);
     }
     if (ref.read(showArchivedProvider)) {
       ref.read(showArchivedProvider.notifier).reset();
@@ -274,27 +273,6 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                   );
                 }
 
-                if (_viewMode == _HomeViewMode.homeOverview) {
-                  return Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 640),
-                      child: HabitHomeOverview(
-                        items: items,
-                        today: today,
-                        strings: strings,
-                        scrollController: _scrollController,
-                        onToggleToday: (id) =>
-                            unawaited(actions.toggleCompletion(id, today)),
-                        onOpenDetail: (id) => _openDetail(context, id),
-                        onOpenHeatmaps: () => setState(
-                          () => _viewMode = _HomeViewMode.heatmapCards,
-                        ),
-                      ),
-                    ),
-                  );
-                }
-
                 if (_viewMode == _HomeViewMode.quickMatrix) {
                   return Align(
                     alignment: Alignment.topCenter,
@@ -304,6 +282,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                         items: items,
                         today: today,
                         strings: strings,
+                        scrollController: _scrollController,
                         onToggleDate: (id, date) =>
                             unawaited(actions.toggleCompletion(id, date)),
                         onOpenDetail: (id) => _openDetail(context, id),
@@ -498,11 +477,11 @@ class _FloatingViewSwitcher extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               _SwitcherPillItem(
-                key: const Key('view-mode-home'),
-                tooltip: strings.homeViewTooltip,
-                icon: Icons.home_rounded,
-                selected: mode == _HomeViewMode.homeOverview,
-                onTap: () => onChanged(_HomeViewMode.homeOverview),
+                key: const Key('view-mode-matrix'),
+                tooltip: strings.quickViewTooltip,
+                icon: Icons.checklist_rounded,
+                selected: mode == _HomeViewMode.quickMatrix,
+                onTap: () => onChanged(_HomeViewMode.quickMatrix),
               ),
               const SizedBox(width: 4),
               _SwitcherPillItem(
@@ -511,14 +490,6 @@ class _FloatingViewSwitcher extends StatelessWidget {
                 icon: Icons.grid_view_rounded,
                 selected: mode == _HomeViewMode.heatmapCards,
                 onTap: () => onChanged(_HomeViewMode.heatmapCards),
-              ),
-              const SizedBox(width: 4),
-              _SwitcherPillItem(
-                key: const Key('view-mode-matrix'),
-                tooltip: strings.quickViewTooltip,
-                icon: Icons.checklist_rounded,
-                selected: mode == _HomeViewMode.quickMatrix,
-                onTap: () => onChanged(_HomeViewMode.quickMatrix),
               ),
             ],
           ),
@@ -556,7 +527,7 @@ class _SwitcherPillItem extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
-          width: 46,
+          width: 48,
           height: 36,
           decoration: BoxDecoration(
             color: selected

@@ -13,12 +13,13 @@ import 'package:tsigo/features/habits/domain/repositories/habit_repository.dart'
 /// Uses the same versioned JSON schema as [HabitBackupSerializer], allowing
 /// instant zero-config usage before signing into Supabase cloud sync.
 final class LocalHabitRepository implements HabitRepository {
-  LocalHabitRepository(this._prefs) {
+  LocalHabitRepository(this._prefs, {this.storageKey = defaultStorageKey}) {
     _loadFromPrefs();
   }
 
-  static const String storageKey = 'tsigo_local_habits_v1';
+  static const String defaultStorageKey = 'tsigo_local_habits_v1';
 
+  final String storageKey;
   final SharedPreferences _prefs;
   final Map<String, Habit> _habits = <String, Habit>{};
   final Map<String, Map<CalendarDate, HabitCompletion>> _completions =

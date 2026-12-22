@@ -16,6 +16,7 @@ class HabitWeekMatrix extends StatelessWidget {
     required this.strings,
     required this.onToggleDate,
     required this.onOpenDetail,
+    this.scrollController,
   });
 
   final List<HabitWithStats> items;
@@ -23,6 +24,7 @@ class HabitWeekMatrix extends StatelessWidget {
   final AppStrings strings;
   final void Function(String habitId, CalendarDate date) onToggleDate;
   final ValueChanged<String> onOpenDetail;
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +41,7 @@ class HabitWeekMatrix extends StatelessWidget {
     final tileGap = isNarrow ? 4.5 : 6.0;
 
     return ListView(
+      controller: scrollController,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
       children: [
         Padding(
@@ -204,6 +207,9 @@ class _MatrixRow extends StatelessWidget {
                 for (var i = 0; i < days.length; i++) ...[
                   if (i > 0) SizedBox(width: tileGap),
                   _MatrixCell(
+                    key: days[i] == today
+                        ? Key('toggle-today-${habit.id}')
+                        : null,
                     isCompleted: item.completedDates.contains(days[i]),
                     isToday: days[i] == today,
                     habitColor: habitColor,
@@ -223,6 +229,7 @@ class _MatrixRow extends StatelessWidget {
 
 class _MatrixCell extends StatelessWidget {
   const _MatrixCell({
+    super.key,
     required this.isCompleted,
     required this.isToday,
     required this.habitColor,
