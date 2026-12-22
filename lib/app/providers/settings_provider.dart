@@ -12,11 +12,13 @@ final sharedPreferencesProvider = Provider<SharedPreferences>(
   ),
 );
 
-/// Manages persisted user preferences (theme, language, and onboarding state).
+/// Manages persisted user preferences (theme, language, keep-signed-in, and
+/// onboarding state).
 final class SettingsNotifier extends Notifier<AppSettings> {
   static const String themeKey = 'tsigo_theme_mode';
   static const String languageKey = 'tsigo_language';
   static const String onboardingKey = 'tsigo_onboarding_done';
+  static const String keepSignedInKey = 'tsigo_keep_signed_in';
 
   @override
   AppSettings build() {
@@ -24,11 +26,13 @@ final class SettingsNotifier extends Notifier<AppSettings> {
     final themeName = prefs.getString(themeKey);
     final languageName = prefs.getString(languageKey);
     final onboardingDone = prefs.getBool(onboardingKey) ?? false;
+    final keepSignedIn = prefs.getBool(keepSignedInKey) ?? true;
 
     return AppSettings(
       themeMode: _parseThemeMode(themeName),
       language: _parseLanguage(languageName),
       onboardingCompleted: onboardingDone,
+      keepSignedIn: keepSignedIn,
     );
   }
 
@@ -42,6 +46,11 @@ final class SettingsNotifier extends Notifier<AppSettings> {
     await ref
         .read(sharedPreferencesProvider)
         .setString(languageKey, language.name);
+  }
+
+  Future<void> setKeepSignedIn({required bool value}) async {
+    state = state.copyWith(keepSignedIn: value);
+    await ref.read(sharedPreferencesProvider).setBool(keepSignedInKey, value);
   }
 
   Future<void> completeOnboarding() async {

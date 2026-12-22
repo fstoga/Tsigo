@@ -133,6 +133,54 @@ class OnboardingScreen extends ConsumerWidget {
                         label: Text(strings.signOut),
                       ),
                     ] else if (authActions.isCloudAvailable) ...[
+                      InkWell(
+                        key: const Key('keep-signed-in-checkbox'),
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => unawaited(
+                          ref
+                              .read(appSettingsProvider.notifier)
+                              .setKeepSignedIn(
+                                value: !ref
+                                    .read(appSettingsProvider)
+                                    .keepSignedIn,
+                              ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Checkbox(
+                                value: ref
+                                    .watch(appSettingsProvider)
+                                    .keepSignedIn,
+                                onChanged: (checked) => unawaited(
+                                  ref
+                                      .read(appSettingsProvider.notifier)
+                                      .setKeepSignedIn(value: checked ?? true),
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                strings.keepSignedInLabel,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: tokens.mutedText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.icon(

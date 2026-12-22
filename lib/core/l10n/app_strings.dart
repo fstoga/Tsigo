@@ -149,6 +149,9 @@ final class AppStrings {
   String signedInAs(String email) =>
       isSpanish ? 'Conectado como $email' : 'Signed in as $email';
   String get signInShort => isSpanish ? 'Iniciar sesión' : 'Sign in';
+  String get keepSignedInLabel =>
+      isSpanish ? 'Mantener la sesión iniciada' : 'Keep me signed in';
+  String get homeTooltip => isSpanish ? 'Ir al inicio' : 'Go to home';
   String get signInWithGoogle =>
       isSpanish ? 'Continuar con Google' : 'Continue with Google';
   String get signInEmail =>

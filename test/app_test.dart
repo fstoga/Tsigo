@@ -61,6 +61,12 @@ void main() {
       await tester.tap(find.byKey(const Key('view-mode-matrix')));
       await tester.pumpAndSettle();
       expect(find.text('3 HÁBITOS'), findsOneWidget);
+
+      // Tapping the Tsigo logo returns directly to the main Home heatmap view.
+      await tester.tap(find.byKey(const Key('tsigo-home-logo')));
+      await tester.pumpAndSettle();
+      expect(find.text('3 HÁBITOS'), findsNothing);
+      expect(find.text('Leer 20 minutos'), findsOneWidget);
     },
   );
 

@@ -30,6 +30,31 @@ class HabitsScreen extends ConsumerStatefulWidget {
 
 class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   _HomeViewMode _viewMode = _HomeViewMode.heatmapCards;
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _goHome() {
+    if (_viewMode != _HomeViewMode.heatmapCards) {
+      setState(() => _viewMode = _HomeViewMode.heatmapCards);
+    }
+    if (ref.read(showArchivedProvider)) {
+      ref.read(showArchivedProvider.notifier).reset();
+    }
+    if (_scrollController.hasClients && _scrollController.offset > 0) {
+      unawaited(
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        ),
+      );
+    }
+  }
 
   void _openDetail(BuildContext context, String habitId) {
     unawaited(
@@ -71,9 +96,28 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
           titleSpacing: 16,
           title: Row(
             children: [
-              const TsigoLogo(size: 32),
-              const SizedBox(width: 10),
-              Text(strings.appName),
+              Tooltip(
+                message: strings.homeTooltip,
+                child: InkWell(
+                  key: const Key('tsigo-home-logo'),
+                  onTap: _goHome,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const TsigoLogo(size: 32),
+                        const SizedBox(width: 10),
+                        Text(strings.appName),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
               if (activeItems.isNotEmpty) ...[
                 const SizedBox(width: 10),
                 Flexible(
@@ -253,6 +297,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
 
                         if (!useTwoColumns) {
                           return ListView.separated(
+                            controller: _scrollController,
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
                             itemCount: items.length,
                             separatorBuilder: (_, _) =>
@@ -278,6 +323,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
 
                         final cardWidth = (constraints.maxWidth - 46) / 2;
                         return SingleChildScrollView(
+                          controller: _scrollController,
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
                           child: Wrap(
                             spacing: 14,

@@ -36,6 +36,7 @@ final class ShowArchivedNotifier extends Notifier<bool> {
   bool build() => false;
 
   void toggle() => state = !state;
+  void reset() => state = false;
 }
 
 final showArchivedProvider = NotifierProvider<ShowArchivedNotifier, bool>(

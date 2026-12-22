@@ -13,6 +13,7 @@ import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tsigo/features/auth/presentation/screens/update_password_screen.dart';
 import 'package:tsigo/features/auth/presentation/widgets/email_auth_dialog.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
+import 'package:tsigo/features/habits/presentation/widgets/tsigo_logo.dart';
 
 /// Settings screen covering theme, language, Supabase cloud sync, optional
 /// TOTP 2FA, and JSON backup export/import.
@@ -276,7 +277,25 @@ class SettingsScreen extends ConsumerWidget {
     return TsigoBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text(strings.settings)),
+        appBar: AppBar(
+          title: Text(strings.settings),
+          actions: [
+            Tooltip(
+              message: strings.homeTooltip,
+              child: InkWell(
+                key: const Key('settings-home-logo'),
+                onTap: () =>
+                    Navigator.of(context).popUntil((route) => route.isFirst),
+                borderRadius: BorderRadius.circular(10),
+                child: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: TsigoLogo(size: 28),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+        ),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),

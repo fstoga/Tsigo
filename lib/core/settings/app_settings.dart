@@ -9,21 +9,25 @@ final class AppSettings {
     this.themeMode = ThemeMode.dark,
     this.language = AppLanguage.system,
     this.onboardingCompleted = false,
+    this.keepSignedIn = true,
   });
 
   final ThemeMode themeMode;
   final AppLanguage language;
   final bool onboardingCompleted;
+  final bool keepSignedIn;
 
   AppSettings copyWith({
     ThemeMode? themeMode,
     AppLanguage? language,
     bool? onboardingCompleted,
+    bool? keepSignedIn,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
       language: language ?? this.language,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+      keepSignedIn: keepSignedIn ?? this.keepSignedIn,
     );
   }
 
@@ -33,9 +37,11 @@ final class AppSettings {
         (other is AppSettings &&
             other.themeMode == themeMode &&
             other.language == language &&
-            other.onboardingCompleted == onboardingCompleted);
+            other.onboardingCompleted == onboardingCompleted &&
+            other.keepSignedIn == keepSignedIn);
   }
 
   @override
-  int get hashCode => Object.hash(themeMode, language, onboardingCompleted);
+  int get hashCode =>
+      Object.hash(themeMode, language, onboardingCompleted, keepSignedIn);
 }

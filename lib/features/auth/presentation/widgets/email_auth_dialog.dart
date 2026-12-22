@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
 import 'package:tsigo/core/security/password_policy.dart';
@@ -285,17 +286,67 @@ class _EmailAuthDialogState extends ConsumerState<EmailAuthDialog> {
               ),
               if (!widget.isSignUp) ...[
                 const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _submitting
-                        ? null
-                        : () => unawaited(_resetPassword()),
-                    child: Text(
-                      strings.forgotPassword,
-                      style: const TextStyle(fontSize: 12.5),
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: _submitting
+                            ? null
+                            : () => unawaited(
+                                ref
+                                    .read(appSettingsProvider.notifier)
+                                    .setKeepSignedIn(
+                                      value: !ref
+                                          .read(appSettingsProvider)
+                                          .keepSignedIn,
+                                    ),
+                              ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Checkbox(
+                              value: ref
+                                  .watch(appSettingsProvider)
+                                  .keepSignedIn,
+                              onChanged: _submitting
+                                  ? null
+                                  : (checked) => unawaited(
+                                      ref
+                                          .read(appSettingsProvider.notifier)
+                                          .setKeepSignedIn(
+                                            value: checked ?? true,
+                                          ),
+                                    ),
+                              visualDensity: VisualDensity.compact,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ),
+                            Flexible(
+                              child: Text(
+                                strings.keepSignedInLabel,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: tokens.mutedText,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                    TextButton(
+                      onPressed: _submitting
+                          ? null
+                          : () => unawaited(_resetPassword()),
+                      child: Text(
+                        strings.forgotPassword,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
                 ),
               ],
               if (showMeter) ...[

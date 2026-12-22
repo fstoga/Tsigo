@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tsigo/core/auth/session_marker.dart';
 import 'package:tsigo/core/config/supabase_config.dart';
 
 /// Enrollment payload returned when starting TOTP 2FA setup.
@@ -101,6 +102,7 @@ final class AuthActions {
     required String password,
   }) async {
     final client = _requireClient();
+    SessionMarker.markActive();
     await client.auth.signInWithPassword(email: email, password: password);
   }
 
@@ -114,6 +116,7 @@ final class AuthActions {
     required String password,
   }) async {
     final client = _requireClient();
+    SessionMarker.markActive();
     final response = await client.auth.signUp(
       email: email,
       password: password,
@@ -143,6 +146,7 @@ final class AuthActions {
 
   Future<void> signInWithGoogle() async {
     final client = _requireClient();
+    SessionMarker.markActive();
     await client.auth.signInWithOAuth(
       OAuthProvider.google,
       redirectTo: SupabaseConfig.redirectUrl.isEmpty
@@ -152,6 +156,7 @@ final class AuthActions {
   }
 
   Future<void> signOut() async {
+    SessionMarker.clear();
     final client = _client;
     if (client == null) return;
     await client.auth.signOut();
