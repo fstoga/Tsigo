@@ -1,9 +1,9 @@
 // Tsigo Offline-First PWA Service Worker
-// Caches the Flutter Web app shell & static assets so Tsigo opens cleanly
-// in airplane mode on iPhone (PWA) and desktop browsers, while leaving all
-// Supabase API/Realtime traffic untouched for OfflineFirstHabitRepository.
+// Uses Network-First for the app shell & Dart bundle so deployments update
+// automatically on launch without logging out or clearing cache, while still
+// booting offline in airplane mode from the cached copy.
 
-const CACHE_NAME = 'tsigo-app-shell-v3';
+const CACHE_NAME = 'tsigo-app-shell-v4';
 
 const PRECACHE_URLS = [
   './',
@@ -17,6 +17,16 @@ const PRECACHE_URLS = [
   './assets/FontManifest.json',
   './assets/AssetManifest.bin.json',
 ];
+
+const NETWORK_FIRST_PATHS = new Set([
+  '/',
+  '/index.html',
+  '/manifest.json',
+  '/flutter_bootstrap.js',
+  '/main.dart.js',
+  '/flutter.js',
+  '/version.json',
+]);
 
 const CACHEABLE_EXTERNAL_HOSTS = new Set([
   'www.gstatic.com',
@@ -35,7 +45,7 @@ self.addEventListener('install', (event) => {
               await cache.put(url, response);
             }
           } catch (_) {
-            // Skip optional assets that may differ between debug and release builds.
+            // Skip optional assets that differ between debug and release builds.
           }
         }),
       );
@@ -70,30 +80,35 @@ self.addEventListener('fetch', (event) => {
   const isCacheableExternal = CACHEABLE_EXTERNAL_HOSTS.has(url.hostname);
   if (!isSameOrigin && !isCacheableExternal) return;
 
-  // Navigation requests: Network-First with cached app-shell fallback.
-  if (request.mode === 'navigate') {
+  // Navigation & core app code: Network-First with offline cache fallback so
+  // new releases take effect immediately when online and still boot offline.
+  if (request.mode === 'navigate' || (isSameOrigin && NETWORK_FIRST_PATHS.has(url.pathname))) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
-          if (response.ok) {
+          if (response && response.ok) {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone));
+            const cacheKey = request.mode === 'navigate' ? './index.html' : request;
+            caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, clone));
           }
           return response;
         })
         .catch(async () => {
           const cache = await caches.open(CACHE_NAME);
-          return (
-            (await cache.match('./index.html')) ||
-            (await cache.match('./')) ||
-            Response.error()
-          );
+          if (request.mode === 'navigate') {
+            return (
+              (await cache.match('./index.html')) ||
+              (await cache.match('./')) ||
+              Response.error()
+            );
+          }
+          return (await cache.match(request)) || Response.error();
         }),
     );
     return;
   }
 
-  // Static Flutter/CanvasKit/Font assets: Stale-While-Revalidate.
+  // Heavy static assets (CanvasKit, fonts, icons): Stale-While-Revalidate.
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       const cached = await cache.match(request);

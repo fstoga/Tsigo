@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tsigo/app/theme.dart';
+import 'package:tsigo/core/widgets/pwa_insets.dart';
 
 /// Soft, translucent frosted-slate backdrop shared across Tsigo screens.
 ///
-/// Replaces harsh pure-black backgrounds with a refined Apple-style graphite
-/// gradient and subtle top ambient glow.
+/// Wraps its child in [SafeArea] and adds a fallback top inset on installed
+/// Android 15 standalone PWAs where Chrome draws edge-to-edge while reporting
+/// `0px` safe-area padding to Flutter Web.
 class TsigoBackdrop extends StatelessWidget {
   const TsigoBackdrop({super.key, required this.child});
 
@@ -14,6 +16,11 @@ class TsigoBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tokens = context.tsigoColors;
+    final mediaPadding = MediaQuery.paddingOf(context);
+    final needsAndroidPwaTopFallback =
+        PwaInsets.isAndroidStandalonePwa && mediaPadding.top == 0;
+    final needsAndroidPwaBottomFallback =
+        PwaInsets.isAndroidStandalonePwa && mediaPadding.bottom == 0;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -34,7 +41,13 @@ class TsigoBackdrop extends StatelessWidget {
                 colors: <Color>[const Color(0xFFF5F6FA), tokens.canvas],
               ),
       ),
-      child: SafeArea(child: child),
+      child: SafeArea(
+        minimum: EdgeInsets.only(
+          top: needsAndroidPwaTopFallback ? 28 : 0,
+          bottom: needsAndroidPwaBottomFallback ? 12 : 0,
+        ),
+        child: child,
+      ),
     );
   }
 }

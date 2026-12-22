@@ -267,8 +267,57 @@ class _SwipeableMatrixRow extends StatefulWidget {
   State<_SwipeableMatrixRow> createState() => _SwipeableMatrixRowState();
 }
 
-class _SwipeableMatrixRowState extends State<_SwipeableMatrixRow> {
+class _SwipeableMatrixRowState extends State<_SwipeableMatrixRow>
+    with SingleTickerProviderStateMixin {
+  static const double _actionTrayWidth = 140;
+
+  late final AnimationController _slideController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
   bool _nameExpanded = false;
+
+  @override
+  void dispose() {
+    _slideController.dispose();
+    super.dispose();
+  }
+
+  bool get _isActionsOpen => _slideController.value > 0.05;
+
+  void _closeActions() {
+    if (_slideController.value > 0) {
+      unawaited(_slideController.animateTo(0, curve: Curves.easeOutCubic));
+    }
+  }
+
+  void _openActions() {
+    unawaited(_slideController.animateTo(1, curve: Curves.easeOutCubic));
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    final delta = details.primaryDelta ?? 0;
+    // Swiping left (negative delta) reveals the iOS/WhatsApp action tray on
+    // the right without ever colliding with iOS Safari's left-edge back swipe.
+    final next = (_slideController.value - (delta / _actionTrayWidth)).clamp(
+      0.0,
+      1.0,
+    );
+    _slideController.value = next;
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity < -260) {
+      _openActions();
+    } else if (velocity > 260) {
+      _closeActions();
+    } else if (_slideController.value >= 0.42) {
+      _openActions();
+    } else {
+      _closeActions();
+    }
+  }
 
   Color _flameColorFor(int streak) {
     if (streak >= 30) return const Color(0xFFFB7185);
@@ -285,214 +334,280 @@ class _SwipeableMatrixRowState extends State<_SwipeableMatrixRow> {
     final textDirection = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
 
-    return Dismissible(
+    return GestureDetector(
       key: ValueKey<String>('swipe-${habit.id}'),
-      dismissThresholds: const <DismissDirection, double>{
-        DismissDirection.startToEnd: 0.32,
-        DismissDirection.endToStart: 0.32,
-      },
-      background: Container(
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        color: const Color(0xFFF59E0B).withValues(alpha: 0.22),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              habit.isArchived
-                  ? Icons.unarchive_outlined
-                  : Icons.archive_outlined,
-              size: 19,
-              color: const Color(0xFFFBBF24),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              habit.isArchived
-                  ? widget.strings.unarchive
-                  : widget.strings.archive,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFFFBBF24),
-              ),
-            ),
-          ],
-        ),
-      ),
-      secondaryBackground: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        color: Theme.of(context).colorScheme.error.withValues(alpha: 0.24),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              widget.strings.delete,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context).colorScheme.error,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(
-              Icons.delete_outline_rounded,
-              size: 19,
-              color: Theme.of(context).colorScheme.error,
-            ),
-          ],
-        ),
-      ),
-      confirmDismiss: (direction) async {
-        if (direction == DismissDirection.startToEnd) {
-          widget.onToggleArchive();
-          return false;
-        }
-        await widget.onConfirmDelete();
-        return false;
-      },
-      child: InkWell(
-        onTap: widget.onOpenDetail,
-        hoverColor: widget.isDark
-            ? Colors.white.withValues(alpha: 0.035)
-            : Colors.black.withValues(alpha: 0.03),
-        splashColor: habitColor.withValues(alpha: 0.08),
-        highlightColor: Colors.transparent,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          child: Row(
-            crossAxisAlignment: _nameExpanded
-                ? CrossAxisAlignment.start
-                : CrossAxisAlignment.center,
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: habitColor.withValues(
-                    alpha: widget.isDark ? 0.18 : 0.14,
-                  ),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(
-                  HabitVisuals.iconFor(habit.iconKey),
-                  color: habitColor,
-                  size: 17,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    const nameStyle = TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.2,
-                    );
-                    final painter = TextPainter(
-                      text: TextSpan(text: habit.name, style: nameStyle),
-                      maxLines: 1,
-                      textDirection: textDirection,
-                      textScaler: textScaler,
-                    )..layout(maxWidth: constraints.maxWidth);
-                    final isTruncated = painter.didExceedMaxLines;
-
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: isTruncated || _nameExpanded
-                          ? () => setState(() => _nameExpanded = !_nameExpanded)
-                          : widget.onOpenDetail,
-                      child: AnimatedSize(
-                        duration: const Duration(milliseconds: 160),
-                        curve: Curves.easeOut,
-                        alignment: Alignment.topLeft,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              habit.name,
-                              maxLines: _nameExpanded ? null : 1,
-                              overflow: _nameExpanded
-                                  ? TextOverflow.visible
-                                  : TextOverflow.ellipsis,
-                              style: nameStyle,
-                            ),
-                            if (stats.currentStreak > 0) ...[
-                              const SizedBox(height: 2),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.local_fire_department_rounded,
-                                    size: 12.5,
-                                    color: _flameColorFor(stats.currentStreak),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    widget.strings.streakCompact(
-                                      stats.currentStreak,
-                                      stats.streakUnit,
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: _flameColorFor(
-                                        stats.currentStreak,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragUpdate: _handleDragUpdate,
+      onHorizontalDragEnd: _handleDragEnd,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                _SwipeActionTile(
+                  key: Key('swipe-archive-${habit.id}'),
+                  width: _actionTrayWidth / 2,
+                  color: const Color(0xFFD97706),
+                  icon: habit.isArchived
+                      ? Icons.unarchive_outlined
+                      : Icons.archive_outlined,
+                  label: habit.isArchived
+                      ? widget.strings.unarchive
+                      : widget.strings.archive,
+                  onTap: () {
+                    _closeActions();
+                    widget.onToggleArchive();
                   },
                 ),
-              ),
-              const SizedBox(width: 10),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < widget.days.length; i++) ...[
-                    if (i > 0) SizedBox(width: widget.tileGap),
-                    Builder(
-                      builder: (context) {
-                        final date = widget.days[i];
-                        final isCompleted = widget.item.completedDates.contains(
-                          date,
-                        );
-                        final isScheduled = habit.frequency.isScheduledOn(date);
-                        final isDisabled = !isScheduled && !isCompleted;
-
-                        return _MatrixCell(
-                          key: date == widget.today
-                              ? Key('toggle-today-${habit.id}')
-                              : null,
-                          isCompleted: isCompleted,
-                          isToday: date == widget.today,
-                          isDisabled: isDisabled,
-                          disabledTooltip: widget.strings.restDayLabel,
-                          habitColor: habitColor,
-                          disabledColor: tokens.futureTile,
-                          mutedDotColor: tokens.mutedText.withValues(
-                            alpha: 0.3,
-                          ),
-                          isDark: widget.isDark,
-                          size: widget.tileSize,
-                          onTap: isDisabled
-                              ? null
-                              : () => widget.onToggle(date),
-                        );
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ],
+                _SwipeActionTile(
+                  key: Key('swipe-delete-${habit.id}'),
+                  width: _actionTrayWidth / 2,
+                  color: const Color(0xFFDC2626),
+                  icon: Icons.delete_outline_rounded,
+                  label: widget.strings.delete,
+                  onTap: () {
+                    _closeActions();
+                    unawaited(widget.onConfirmDelete());
+                  },
+                ),
+              ],
+            ),
           ),
+          AnimatedBuilder(
+            animation: _slideController,
+            builder: (context, child) {
+              return Transform.translate(
+                offset: Offset(-_slideController.value * _actionTrayWidth, 0),
+                child: child,
+              );
+            },
+            child: Material(
+              color: tokens.card,
+              child: InkWell(
+                onTap: () {
+                  if (_isActionsOpen) {
+                    _closeActions();
+                  } else {
+                    widget.onOpenDetail();
+                  }
+                },
+                hoverColor: widget.isDark
+                    ? Colors.white.withValues(alpha: 0.035)
+                    : Colors.black.withValues(alpha: 0.03),
+                splashColor: habitColor.withValues(alpha: 0.08),
+                highlightColor: Colors.transparent,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: _nameExpanded
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: habitColor.withValues(
+                            alpha: widget.isDark ? 0.18 : 0.14,
+                          ),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Icon(
+                          HabitVisuals.iconFor(habit.iconKey),
+                          color: habitColor,
+                          size: 17,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            const nameStyle = TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
+                            );
+                            final painter = TextPainter(
+                              text: TextSpan(
+                                text: habit.name,
+                                style: nameStyle,
+                              ),
+                              maxLines: 1,
+                              textDirection: textDirection,
+                              textScaler: textScaler,
+                            )..layout(maxWidth: constraints.maxWidth);
+                            final isTruncated = painter.didExceedMaxLines;
+
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                if (_isActionsOpen) {
+                                  _closeActions();
+                                  return;
+                                }
+                                if (isTruncated || _nameExpanded) {
+                                  setState(
+                                    () => _nameExpanded = !_nameExpanded,
+                                  );
+                                } else {
+                                  widget.onOpenDetail();
+                                }
+                              },
+                              child: AnimatedSize(
+                                duration: const Duration(milliseconds: 160),
+                                curve: Curves.easeOut,
+                                alignment: Alignment.topLeft,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      habit.name,
+                                      maxLines: _nameExpanded ? null : 1,
+                                      overflow: _nameExpanded
+                                          ? TextOverflow.visible
+                                          : TextOverflow.ellipsis,
+                                      style: nameStyle,
+                                    ),
+                                    if (stats.currentStreak > 0) ...[
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.local_fire_department_rounded,
+                                            size: 12.5,
+                                            color: _flameColorFor(
+                                              stats.currentStreak,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 2),
+                                          Text(
+                                            widget.strings.streakCompact(
+                                              stats.currentStreak,
+                                              stats.streakUnit,
+                                            ),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: _flameColorFor(
+                                                stats.currentStreak,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < widget.days.length; i++) ...[
+                            if (i > 0) SizedBox(width: widget.tileGap),
+                            Builder(
+                              builder: (context) {
+                                final date = widget.days[i];
+                                final isCompleted = widget.item.completedDates
+                                    .contains(date);
+                                final isScheduled = habit.frequency
+                                    .isScheduledOn(date);
+                                final isDisabled = !isScheduled && !isCompleted;
+
+                                return _MatrixCell(
+                                  key: date == widget.today
+                                      ? Key('toggle-today-${habit.id}')
+                                      : null,
+                                  isCompleted: isCompleted,
+                                  isToday: date == widget.today,
+                                  isDisabled: isDisabled,
+                                  disabledTooltip: widget.strings.restDayLabel,
+                                  habitColor: habitColor,
+                                  disabledColor: tokens.futureTile,
+                                  mutedDotColor: tokens.mutedText.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                  isDark: widget.isDark,
+                                  size: widget.tileSize,
+                                  onTap: isDisabled
+                                      ? null
+                                      : () {
+                                          if (_isActionsOpen) {
+                                            _closeActions();
+                                          } else {
+                                            widget.onToggle(date);
+                                          }
+                                        },
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SwipeActionTile extends StatelessWidget {
+  const _SwipeActionTile({
+    super.key,
+    required this.width,
+    required this.color,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final double width;
+  final Color color;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        width: width,
+        color: color,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: Colors.white),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -123,9 +123,7 @@ final class AuthActions {
     final response = await client.auth.signUp(
       email: email,
       password: password,
-      emailRedirectTo: SupabaseConfig.redirectUrl.isEmpty
-          ? null
-          : SupabaseConfig.redirectUrl,
+      emailRedirectTo: SupabaseConfig.effectiveRedirectUrl,
     );
     return response.session == null;
   }
@@ -135,9 +133,7 @@ final class AuthActions {
     final client = _requireClient();
     await client.auth.resetPasswordForEmail(
       email,
-      redirectTo: SupabaseConfig.redirectUrl.isEmpty
-          ? null
-          : SupabaseConfig.redirectUrl,
+      redirectTo: SupabaseConfig.effectiveRedirectUrl,
     );
   }
 
@@ -152,9 +148,7 @@ final class AuthActions {
     SessionMarker.markActive();
     await client.auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: SupabaseConfig.redirectUrl.isEmpty
-          ? null
-          : SupabaseConfig.redirectUrl,
+      redirectTo: SupabaseConfig.effectiveRedirectUrl,
     );
   }
 
