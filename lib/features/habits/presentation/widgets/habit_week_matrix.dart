@@ -140,8 +140,10 @@ class HabitWeekMatrix extends StatelessWidget {
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: tokens.cardBorder),
           ),
-          child: ClipRRect(
+          child: Material(
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 for (var idx = 0; idx < items.length; idx++) ...[
@@ -200,6 +202,11 @@ class _MatrixRow extends StatelessWidget {
 
     return InkWell(
       onTap: onOpenDetail,
+      hoverColor: isDark
+          ? Colors.white.withValues(alpha: 0.035)
+          : Colors.black.withValues(alpha: 0.03),
+      splashColor: habitColor.withValues(alpha: 0.08),
+      highlightColor: Colors.transparent,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         child: Row(
@@ -277,25 +284,28 @@ class _MatrixCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeOut,
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: isCompleted
-              ? habitColor
-              : habitColor.withValues(alpha: isDark ? 0.14 : 0.15),
-          borderRadius: BorderRadius.circular(9),
-          border: isToday && !isCompleted
-              ? Border.all(
-                  color: habitColor.withValues(alpha: 0.85),
-                  width: 1.5,
-                )
-              : null,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: isCompleted
+                ? habitColor
+                : habitColor.withValues(alpha: isDark ? 0.14 : 0.15),
+            borderRadius: BorderRadius.circular(9),
+            border: isToday && !isCompleted
+                ? Border.all(
+                    color: habitColor.withValues(alpha: 0.85),
+                    width: 1.5,
+                  )
+                : null,
+          ),
         ),
       ),
     );

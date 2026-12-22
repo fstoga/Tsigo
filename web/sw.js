@@ -3,7 +3,7 @@
 // in airplane mode on iPhone (PWA) and desktop browsers, while leaving all
 // Supabase API/Realtime traffic untouched for OfflineFirstHabitRepository.
 
-const CACHE_NAME = 'tsigo-app-shell-v1';
+const CACHE_NAME = 'tsigo-app-shell-v2';
 
 const PRECACHE_URLS = [
   './',

@@ -357,4 +357,48 @@ void main() {
       expect(cloud.completions['h-guest'], {day});
     },
   );
+
+  test(
+    'unchecking a synced habit does not snap back to stale remote snapshot',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final cloud = _FakeCloudRepository()..isOnline = true;
+      final habit = _habit('h-snap', 'Creatina');
+      final day = CalendarDate(2026, 12, 22);
+      cloud.habits[habit.id] = habit;
+      cloud.completions[habit.id] = {day};
+
+      final repo = OfflineFirstHabitRepository(
+        local: LocalHabitRepository(prefs, storageKey: 'cache_u_snap'),
+        remote: cloud,
+        prefs: prefs,
+        queueKey: 'queue_u_snap',
+      );
+      addTearDown(() async {
+        await repo.dispose();
+        await cloud.dispose();
+      });
+
+      // 1. Initial cloud snapshot hydrates with the habit marked completed.
+      cloud.pushRemoteSnapshot();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(await repo.watchCompletionsForHabit(habit.id).first, {day});
+
+      // 2. User unchecks the square while online, WITHOUT Realtime pushing a
+      //    DELETE event yet (exact real-world scenario).
+      await repo.setCompletion(habit.id, day, completed: false);
+      await repo.syncPending();
+
+      // Local state MUST stay unchecked (never snap back to stale snapshot).
+      expect(await repo.watchCompletionsForHabit(habit.id).first, isEmpty);
+      expect(cloud.completions[habit.id], isEmpty);
+
+      // 3. Even if a stale Realtime echo arrives during cooldown, ignore it.
+      cloud.completions[habit.id] = {day};
+      cloud.pushRemoteSnapshot();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(await repo.watchCompletionsForHabit(habit.id).first, isEmpty);
+    },
+  );
 }

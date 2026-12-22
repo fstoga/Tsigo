@@ -180,7 +180,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
             ],
           ),
           actions: [
-            if (syncStatus.pendingCount > 0) ...[
+            if (syncStatus.showPendingBadge && syncStatus.pendingCount > 0) ...[
               Tooltip(
                 message: strings.pendingSyncTooltip(syncStatus.pendingCount),
                 child: GestureDetector(

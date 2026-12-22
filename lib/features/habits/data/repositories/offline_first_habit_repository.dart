@@ -15,10 +15,18 @@ final class OfflineSyncStatus {
   const OfflineSyncStatus({
     required this.pendingCount,
     required this.isAwaitingInitialCloudSync,
-  });
+    bool? showPendingBadge,
+  }) : showPendingBadge = showPendingBadge ?? pendingCount > 0;
 
   final int pendingCount;
   final bool isAwaitingInitialCloudSync;
+
+  /// Whether the UI should display the subtle pending-sync cloud indicator.
+  ///
+  /// Stays `false` during normal ~150ms online writes so the header doesn't
+  /// flicker on every tap, and turns `true` as soon as a write hits an offline
+  /// error or remains queued beyond the quick grace window.
+  final bool showPendingBadge;
 }
 
 /// Offline-first wrapper combining a fast [LocalHabitRepository] cache with a
@@ -31,10 +39,9 @@ final class OfflineSyncStatus {
 ///   failures pause the queue and retry automatically, while permanent database
 ///   errors (such as completing a habit deleted on another device) are dropped
 ///   so they never block subsequent operations.
-/// - **Safe cloud hydration:** remote snapshots refresh the local cache only
-///   when no unsynced local writes are queued, and a fresh device with an empty
-///   cache signals [OfflineSyncStatus.isAwaitingInitialCloudSync] until the
-///   first cloud snapshot arrives.
+/// - **No stale snap-back:** confirmed local writes update the remote mirror
+///   and suppress stale Realtime echoes during a short cooldown window, so
+///   rapidly toggling or unchecking a habit never reverts on screen.
 final class OfflineFirstHabitRepository implements HabitRepository {
   OfflineFirstHabitRepository({
     required this.local,
@@ -43,11 +50,13 @@ final class OfflineFirstHabitRepository implements HabitRepository {
     required this.queueKey,
     bool Function(Object error)? isPermanentError,
     this.initialSyncTimeout = const Duration(seconds: 4),
+    this.postSyncHydrationCooldown = const Duration(seconds: 2),
   }) : _isPermanentError = isPermanentError ?? defaultIsPermanentError {
     _loadQueue();
     final existingCache = prefs.getString(local.storageKey);
     _awaitingInitialCloudSync =
         (existingCache == null || existingCache.isEmpty) && _queue.isEmpty;
+    _isDelayedOrOffline = _queue.isNotEmpty;
     _startBackgroundSync();
   }
 
@@ -80,6 +89,7 @@ final class OfflineFirstHabitRepository implements HabitRepository {
   final String queueKey;
   final bool Function(Object error) _isPermanentError;
   final Duration initialSyncTimeout;
+  final Duration postSyncHydrationCooldown;
 
   final List<Map<String, Object?>> _queue = <Map<String, Object?>>[];
   final StreamController<OfflineSyncStatus> _statusController =
@@ -89,6 +99,8 @@ final class OfflineFirstHabitRepository implements HabitRepository {
   bool _syncAgainRequested = false;
   bool _disposed = false;
   bool _awaitingInitialCloudSync = false;
+  bool _isDelayedOrOffline = false;
+  DateTime? _lastLocalSyncCompletedAt;
 
   List<Habit>? _latestRemoteHabits;
   Map<String, Set<CalendarDate>>? _latestRemoteCompletions;
@@ -97,6 +109,7 @@ final class OfflineFirstHabitRepository implements HabitRepository {
   StreamSubscription<Map<String, Set<CalendarDate>>>? _completionsSub;
   Timer? _retryTimer;
   Timer? _initialSyncTimer;
+  Timer? _badgeDelayTimer;
 
   /// Number of local mutations waiting to be synced to the cloud.
   int get pendingCount => _queue.length;
@@ -105,6 +118,7 @@ final class OfflineFirstHabitRepository implements HabitRepository {
   OfflineSyncStatus get currentSyncStatus => OfflineSyncStatus(
     pendingCount: _queue.length,
     isAwaitingInitialCloudSync: _awaitingInitialCloudSync,
+    showPendingBadge: _queue.isNotEmpty && _isDelayedOrOffline,
   );
 
   /// Emits [OfflineSyncStatus] immediately and whenever queue or hydration
@@ -125,6 +139,20 @@ final class OfflineFirstHabitRepository implements HabitRepository {
     _awaitingInitialCloudSync = false;
     _initialSyncTimer?.cancel();
     _emitStatus();
+  }
+
+  void _scheduleBadgeIfStillPending() {
+    if (_isDelayedOrOffline || _badgeDelayTimer?.isActive == true) return;
+    _badgeDelayTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (_disposed || _queue.isEmpty) return;
+      _isDelayedOrOffline = true;
+      _emitStatus();
+    });
+  }
+
+  void _clearDelayedBadgeState() {
+    _badgeDelayTimer?.cancel();
+    _isDelayedOrOffline = false;
   }
 
   void _loadQueue() {
@@ -187,8 +215,21 @@ final class OfflineFirstHabitRepository implements HabitRepository {
     });
   }
 
+  bool get _isInPostSyncCooldown {
+    final completedAt = _lastLocalSyncCompletedAt;
+    if (completedAt == null || postSyncHydrationCooldown <= Duration.zero) {
+      return false;
+    }
+    return DateTime.now().difference(completedAt) < postSyncHydrationCooldown;
+  }
+
   Future<void> _hydrateFromRemoteIfClean() async {
-    if (_disposed || _queue.isNotEmpty || _activeSync != null) return;
+    if (_disposed ||
+        _queue.isNotEmpty ||
+        _activeSync != null ||
+        _isInPostSyncCooldown) {
+      return;
+    }
     final habits = _latestRemoteHabits;
     final completionsMap = _latestRemoteCompletions;
     if (habits == null || completionsMap == null) return;
@@ -204,12 +245,118 @@ final class OfflineFirstHabitRepository implements HabitRepository {
     _finishInitialCloudSync();
   }
 
-  Future<void> _enqueueAndFlush(Map<String, Object?> op) async {
-    _queue.add(op);
-    _finishInitialCloudSync();
-    _emitStatus();
-    await _persistQueue();
-    unawaited(syncPending());
+  /// Keeps the cached remote mirror aligned with every confirmed local write so
+  /// a later partial Realtime event (e.g. a habit rename when DELETE events
+  /// aren't broadcast) can never resurrect an unchecked completion or deleted
+  /// habit.
+  void _applyConfirmedOpToRemoteMirror(Map<String, Object?> op) {
+    final type = op['op'] as String?;
+    switch (type) {
+      case 'save_habit':
+        final existing = _latestRemoteHabits;
+        if (existing != null) {
+          final habit = HabitMapper.habitFromMap(
+            op['habit']! as Map<String, Object?>,
+          );
+          final next = existing.where((h) => h.id != habit.id).toList()
+            ..add(habit);
+          _latestRemoteHabits = next;
+        }
+      case 'delete_habit':
+        final id = op['id']! as String;
+        if (_latestRemoteHabits != null) {
+          _latestRemoteHabits = _latestRemoteHabits!
+              .where((h) => h.id != id)
+              .toList();
+        }
+        if (_latestRemoteCompletions != null) {
+          final next = Map<String, Set<CalendarDate>>.of(
+            _latestRemoteCompletions!,
+          )..remove(id);
+          _latestRemoteCompletions = next;
+        }
+      case 'set_archived':
+        final id = op['id']! as String;
+        final archived = op['archived']! as bool;
+        if (_latestRemoteHabits != null) {
+          _latestRemoteHabits = _latestRemoteHabits!
+              .map((h) => h.id == id ? h.copyWith(isArchived: archived) : h)
+              .toList();
+        }
+      case 'reorder_habits':
+        final ids = (op['ids']! as List<Object?>).cast<String>();
+        if (_latestRemoteHabits != null) {
+          final indexById = <String, int>{
+            for (var i = 0; i < ids.length; i++) ids[i]: i,
+          };
+          _latestRemoteHabits = _latestRemoteHabits!
+              .map(
+                (h) => indexById.containsKey(h.id)
+                    ? h.copyWith(sortOrder: indexById[h.id])
+                    : h,
+              )
+              .toList();
+        }
+      case 'set_completion':
+        final mirror = _latestRemoteCompletions;
+        if (mirror != null) {
+          final habitId = op['habit_id']! as String;
+          final date = CalendarDate.parse(op['date']! as String);
+          final completed = op['completed']! as bool;
+          final nextMap = <String, Set<CalendarDate>>{
+            for (final e in mirror.entries)
+              e.key: Set<CalendarDate>.of(e.value),
+          };
+          final dates = nextMap.putIfAbsent(habitId, () => <CalendarDate>{});
+          if (completed) {
+            dates.add(date);
+          } else {
+            dates.remove(date);
+          }
+          _latestRemoteCompletions = nextMap;
+        }
+      case 'merge_data':
+        final habits = (op['habits']! as List<Object?>)
+            .cast<Map<String, Object?>>()
+            .map(HabitMapper.habitFromMap)
+            .toList();
+        final completions = (op['completions']! as List<Object?>)
+            .cast<Map<String, Object?>>()
+            .map(HabitMapper.completionFromMap)
+            .toList();
+        if (_latestRemoteHabits != null) {
+          final byId = <String, Habit>{
+            for (final h in _latestRemoteHabits!) h.id: h,
+            for (final h in habits) h.id: h,
+          };
+          _latestRemoteHabits = byId.values.toList();
+        }
+        if (_latestRemoteCompletions != null) {
+          final nextMap = <String, Set<CalendarDate>>{
+            for (final e in _latestRemoteCompletions!.entries)
+              e.key: Set<CalendarDate>.of(e.value),
+          };
+          for (final c in completions) {
+            nextMap.putIfAbsent(c.habitId, () => <CalendarDate>{}).add(c.date);
+          }
+          _latestRemoteCompletions = nextMap;
+        }
+      case 'replace_all':
+        final habits = (op['habits']! as List<Object?>)
+            .cast<Map<String, Object?>>()
+            .map(HabitMapper.habitFromMap)
+            .toList();
+        final completions = (op['completions']! as List<Object?>)
+            .cast<Map<String, Object?>>()
+            .map(HabitMapper.completionFromMap)
+            .toList();
+        _latestRemoteHabits = habits;
+        final nextMap = <String, Set<CalendarDate>>{};
+        for (final c in completions) {
+          nextMap.putIfAbsent(c.habitId, () => <CalendarDate>{}).add(c.date);
+        }
+        _latestRemoteCompletions = nextMap;
+    }
   }
 
   /// Attempts to replay all queued operations to [remote] in FIFO order.
@@ -240,27 +387,33 @@ final class OfflineFirstHabitRepository implements HabitRepository {
           final op = _queue.first;
           try {
             await _executeRemoteOp(op);
+            _applyConfirmedOpToRemoteMirror(op);
             _queue.removeAt(0);
+            _lastLocalSyncCompletedAt = DateTime.now();
+            if (_queue.isEmpty) {
+              _clearDelayedBadgeState();
+            }
             await _persistQueue();
             _emitStatus();
           } on Object catch (error) {
             if (_isPermanentError(error)) {
               _queue.removeAt(0);
+              if (_queue.isEmpty) {
+                _clearDelayedBadgeState();
+              }
               await _persistQueue();
               _emitStatus();
               continue;
             }
-            // Offline or transient network failure — stop this pass.
+            // Offline or transient network failure — show badge and retry later.
+            _isDelayedOrOffline = true;
+            _emitStatus();
             break;
           }
         }
       } while (_syncAgainRequested && _queue.isNotEmpty && !_disposed);
     } finally {
       _activeSync = null;
-    }
-
-    if (_queue.isEmpty && !_disposed) {
-      await _hydrateFromRemoteIfClean();
     }
   }
 
@@ -330,15 +483,19 @@ final class OfflineFirstHabitRepository implements HabitRepository {
 
   // ---- Writes: guard queue synchronously, apply locally (0ms), then flush ----
 
-  @override
-  Future<void> saveHabit(Habit habit) async {
-    final op = <String, Object?>{
-      'op': 'save_habit',
-      'habit': HabitMapper.habitToMap(habit),
-    };
+  void _queueOperationSynchronously(Map<String, Object?> op) {
     _queue.add(op);
     _finishInitialCloudSync();
+    _scheduleBadgeIfStillPending();
     _emitStatus();
+  }
+
+  @override
+  Future<void> saveHabit(Habit habit) async {
+    _queueOperationSynchronously(<String, Object?>{
+      'op': 'save_habit',
+      'habit': HabitMapper.habitToMap(habit),
+    });
     await local.saveHabit(habit);
     await _persistQueue();
     unawaited(syncPending());
@@ -346,10 +503,10 @@ final class OfflineFirstHabitRepository implements HabitRepository {
 
   @override
   Future<void> deleteHabit(String id) async {
-    final op = <String, Object?>{'op': 'delete_habit', 'id': id};
-    _queue.add(op);
-    _finishInitialCloudSync();
-    _emitStatus();
+    _queueOperationSynchronously(<String, Object?>{
+      'op': 'delete_habit',
+      'id': id,
+    });
     await local.deleteHabit(id);
     await _persistQueue();
     unawaited(syncPending());
@@ -357,14 +514,11 @@ final class OfflineFirstHabitRepository implements HabitRepository {
 
   @override
   Future<void> setArchived(String id, {required bool archived}) async {
-    final op = <String, Object?>{
+    _queueOperationSynchronously(<String, Object?>{
       'op': 'set_archived',
       'id': id,
       'archived': archived,
-    };
-    _queue.add(op);
-    _finishInitialCloudSync();
-    _emitStatus();
+    });
     await local.setArchived(id, archived: archived);
     await _persistQueue();
     unawaited(syncPending());
@@ -372,10 +526,10 @@ final class OfflineFirstHabitRepository implements HabitRepository {
 
   @override
   Future<void> reorderHabits(List<String> orderedIds) async {
-    final op = <String, Object?>{'op': 'reorder_habits', 'ids': orderedIds};
-    _queue.add(op);
-    _finishInitialCloudSync();
-    _emitStatus();
+    _queueOperationSynchronously(<String, Object?>{
+      'op': 'reorder_habits',
+      'ids': orderedIds,
+    });
     await local.reorderHabits(orderedIds);
     await _persistQueue();
     unawaited(syncPending());
@@ -384,12 +538,14 @@ final class OfflineFirstHabitRepository implements HabitRepository {
   @override
   Future<bool> toggleCompletion(String habitId, CalendarDate date) async {
     final nextCompleted = await local.toggleCompletion(habitId, date);
-    await _enqueueAndFlush(<String, Object?>{
+    _queueOperationSynchronously(<String, Object?>{
       'op': 'set_completion',
       'habit_id': habitId,
       'date': date.toIsoString(),
       'completed': nextCompleted,
     });
+    await _persistQueue();
+    unawaited(syncPending());
     return nextCompleted;
   }
 
@@ -399,15 +555,12 @@ final class OfflineFirstHabitRepository implements HabitRepository {
     CalendarDate date, {
     required bool completed,
   }) async {
-    final op = <String, Object?>{
+    _queueOperationSynchronously(<String, Object?>{
       'op': 'set_completion',
       'habit_id': habitId,
       'date': date.toIsoString(),
       'completed': completed,
-    };
-    _queue.add(op);
-    _finishInitialCloudSync();
-    _emitStatus();
+    });
     await local.setCompletion(habitId, date, completed: completed);
     await _persistQueue();
     unawaited(syncPending());
@@ -418,14 +571,11 @@ final class OfflineFirstHabitRepository implements HabitRepository {
     required List<Habit> habits,
     required List<HabitCompletion> completions,
   }) async {
-    final op = <String, Object?>{
+    _queueOperationSynchronously(<String, Object?>{
       'op': 'merge_data',
       'habits': habits.map(HabitMapper.habitToMap).toList(),
       'completions': completions.map(HabitMapper.completionToMap).toList(),
-    };
-    _queue.add(op);
-    _finishInitialCloudSync();
-    _emitStatus();
+    });
     await local.mergeData(habits: habits, completions: completions);
     await _persistQueue();
     unawaited(syncPending());
@@ -445,6 +595,7 @@ final class OfflineFirstHabitRepository implements HabitRepository {
         'completions': completions.map(HabitMapper.completionToMap).toList(),
       });
     _finishInitialCloudSync();
+    _scheduleBadgeIfStillPending();
     _emitStatus();
     await local.replaceAllData(habits: habits, completions: completions);
     await _persistQueue();
@@ -455,6 +606,7 @@ final class OfflineFirstHabitRepository implements HabitRepository {
     _disposed = true;
     _retryTimer?.cancel();
     _initialSyncTimer?.cancel();
+    _badgeDelayTimer?.cancel();
     await _habitsSub?.cancel();
     await _completionsSub?.cancel();
     await _statusController.close();
