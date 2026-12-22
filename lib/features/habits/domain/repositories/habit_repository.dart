@@ -49,6 +49,13 @@ abstract interface class HabitRepository {
     required bool completed,
   });
 
+  /// Inserts or updates [habits] and [completions] without deleting existing
+  /// user data (used for sample habits and guest-to-account migration).
+  Future<void> mergeData({
+    required List<Habit> habits,
+    required List<HabitCompletion> completions,
+  });
+
   /// Replaces all stored habits and completions atomically (used for backup
   /// restore).
   Future<void> replaceAllData({

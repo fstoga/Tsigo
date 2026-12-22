@@ -3,66 +3,49 @@
 [![CI](https://github.com/fstoga/Tsigo/actions/workflows/ci.yml/badge.svg)](https://github.com/fstoga/Tsigo/actions/workflows/ci.yml)
 [![Deploy](https://github.com/fstoga/Tsigo/actions/workflows/deploy.yml/badge.svg)](https://github.com/fstoga/Tsigo/actions/workflows/deploy.yml)
 [![Demo en vivo](https://img.shields.io/badge/Demo-tsigo.vercel.app-8B5CF6?logo=vercel&logoColor=white)](https://tsigo.vercel.app)
-![Flutter](https://img.shields.io/badge/Flutter-Multiplataforma-02569B?logo=flutter&logoColor=white)
-![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)
+![Flutter Web PWA](https://img.shields.io/badge/Flutter-Web%20PWA-02569B?logo=flutter&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3ECF8E?logo=supabase&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-4ADE80)
 
-> 🚀 **Probá Tsigo en vivo (Web & PWA instalable en iPhone):** **https://tsigo.vercel.app**
+> 🚀 **Probá Tsigo en vivo (Web y PWA instalable en iPhone):** **https://tsigo.vercel.app**
 
-**Tsigo** es un *habit tracker* gratuito, minimalista y multiplataforma (**Web PWA para iPhone/navegador, Windows y Android**), diseñado para registrar constancia diaria en segundos mediante grillas de actividad (*heatmaps*) con gradualidad de color, rachas inteligentes y sincronización en tiempo real en la nube.
+**Tsigo** es un *habit tracker* gratuito y minimalista hecho en **Flutter Web (PWA)** + **Supabase**, pensado para entrar, marcar tus hábitos en dos segundos y salir — sin paywalls, sin pantallas recargadas y funcionando incluso sin conexión a internet.
+
+<!--
+💡 Tip para tu portfolio: grabá un GIF corto (10s) marcando hábitos en el celu o PC,
+subilo a `docs/demo.gif` y descomentá la línea de abajo para que se vea directo en GitHub:
+![Demo de Tsigo](docs/demo.gif)
+-->
 
 ---
 
-## ✨ Funcionalidades principales
+## ✨ Qué podés hacer en Tsigo
 
-- **Sin paywalls ni límites de hábitos:** creá todos los hábitos que necesites con color e ícono personalizado.
-- **Heatmaps de alto rendimiento (`CustomPainter`):** grilla por semanas ISO con **gradualidad de color por densidad de racha** (4 niveles de luminosidad), vista de 26 semanas en tarjeta y vista anual de 52 semanas en detalle.
-- **Portada minimalista + dos vistas en la pantalla principal:**
-  - **Vista rápida de últimos 5 días (Home por defecto):** matriz compacta para entrar, marcar tu rutina y salir sin distracciones.
-  - **Tarjetas con Heatmaps:** tinte ambiental por hábito, racha actual y acceso al detalle completo (estadísticas mensuales, consistencia por día de la semana y calendario interactivo).
-- **3 tipos de frecuencia con rachas inteligentes:**
+- **Entrar, marcar y salir (Home minimalista):** la portada es una **vista rápida de los últimos 5 días** para registrar toda tu rutina en un toque, y podés cambiar a la vista de **tarjetas con heatmaps** cuando quieras ver el panorama completo.
+- **Detalle por hábito con estadísticas claras:** racha actual, mejor racha, constancia de los últimos 30 días, resumen mensual, gráfico de días de la semana más fuertes, heatmap anual de 52 semanas y calendario mensual interactivo.
+- **3 tipos de frecuencia con rachas honestas:**
   - **Diario** (con período de gracia durante el día actual).
-  - **Días específicos** (ej. Lun/Mié/Vie — los días libres nunca rompen la racha).
-  - **Meta semanal** (ej. 3 veces/semana — racha medida en semanas consecutivas).
-- **Calendario mensual interactivo:** tocá cualquier día pasado o actual para registrar o corregir completados.
-- **Arquitectura Offline-First con sincronización en la nube:** podés crear hábitos y marcar días incluso **sin Wi-Fi ni datos móviles**. Los cambios se guardan al instante en caché local (`SharedPreferences`) con una **cola persistente (*Outbox Queue*)** y se sincronizan automáticamente con **Supabase (PostgreSQL + Realtime)** apenas vuelve la conexión. También funciona sin registro en modo local.
-- **Agenda en Google Calendar y Apple Calendar (`.ics`):** genera reglas recurrentes estándar **RFC-5545 (`RRULE`)** bajo principio de mínimo privilegio (sin almacenar tokens de Google).
-- **Backup portable JSON:** exportá e importá tu historial completo con validación de esquema (`schemaVersion: 1`).
-- **Interfaz bilingüe (Español / English)** y tema **OLED Dark / Light** con cambio en vivo.
+  - **Días específicos** (ej. Lun/Mié/Vie — los días libres no rompen la racha y los días extra no la inflan artificialmente).
+  - **Meta semanal** (ej. 4 veces por semana — racha en semanas consecutivas).
+- **Offline-First real:** creá hábitos, reordenalos o marcá días **sin Wi-Fi ni datos** (incluye Service Worker para abrir la PWA en modo avión). Cuando vuelve la señal, los cambios pendientes se sincronizan solos con la nube y te avisa si queda algo pendiente.
+- **Cuenta en la nube o modo local sin fricción:** podés probar sin cuenta y, si después te registrás con Google o email, tus hábitos locales se migran automáticamente a tu cuenta.
+- **Google Calendar y Apple Calendar (`.ics`):** agendá bloques recurrentes sin otorgar permisos ni tokens de tu cuenta de Google.
+- **Control total de tus datos:** reordenamiento manual, backup portable JSON, interfaz bilingüe (**Español / English**), tema oscuro/claro y eliminación completa de cuenta.
 
 ---
 
-## 🏗️ Arquitectura y decisiones de ingeniería
+## 🧠 3 decisiones técnicas clave
 
-El proyecto aplica **Clean Architecture organizada por features** (*feature-first*) con tipado estricto y reglas de lint exigentes (`analysis_options.yaml`):
+En vez de sobrecargar la app con librerías, el proyecto se enfoca en resolver bien tres problemas reales:
 
-```mermaid
-flowchart LR
-    P["Presentation (Flutter + Riverpod)"] --> D["Domain (Dart puro)"]
-    DA["Data (Local / Supabase PostgreSQL)"] --> D
-```
+1. **Fechas sin bugs de zona horaria ni cambio de horario (DST)**
+   En un *habit tracker*, restar `Duration(days: 1)` a un `DateTime` local rompe rachas en países con cambio de horario o al viajar. Por eso toda la lógica de rachas usa `CalendarDate`, una clase propia basada en días calendario puros (`YYYY-MM-DD`) e independiente de Flutter y de la base de datos.
 
-| Concepto aplicado | Implementación en Tsigo |
-| :--- | :--- |
-| **Pureza de dominio** | `domain/` no importa Flutter ni Supabase; usa primitivos (`colorValue`, `iconKey`) y es 100% testeable en aislamiento. |
-| **Value Object (DDD)** | `CalendarDate` encapsula fechas `YYYY-MM-DD` delegando aritmética a UTC para evitar bugs por cambios de horario (DST). |
-| **Algebraic Data Types (Dart 3)** | `sealed class HabitFrequency` garantiza exhaustividad en tiempo de compilación en todos los `switch` de dominio, datos y UI. |
-| **Dependency Inversion, Strategy & Decorator** | `HabitRepository` permite combinar `LocalHabitRepository` y `SupabaseHabitRepository` dentro del Decorator `OfflineFirstHabitRepository` (caché local 0 ms + cola FIFO *Outbox* persistente) sin modificar ninguna pantalla. |
-| **Integridad relacional + RLS** | Esquema SQL versionado en [`supabase/migrations/`](supabase/migrations/20261216_001_initial_schema.sql) con clave primaria compuesta `(habit_id, date)`, `ON DELETE CASCADE`, `CHECK` constraints y **Row Level Security (`auth.uid() = user_id`)**. |
-| **Rendimiento UI & Optimistic UI** | `TsigoLogo` y `HabitHeatmap` se dibujan con `CustomPainter` + `RepaintBoundary` (1 widget en lugar de 364 por grilla), y las marcaciones aplican **Optimistic UI (0 ms)** con escrituras idempotentes (`upsert`/`delete`) y rollback automático ante fallos de red. |
-| **Testing automatizado & CI/CD** | 50 tests unitarios, de integración Offline-First y de widgets en [ci.yml](.github/workflows/ci.yml), más despliegue continuo a Vercel en [deploy.yml](.github/workflows/deploy.yml). |
+2. **Modo Offline-First con cola de sincronización segura**
+   Cada acción se guarda primero en el dispositivo (respuesta en 0 ms) y se agrega a una cola persistente que sincroniza contra **Supabase (PostgreSQL + Realtime)** apenas hay red. La cola separa **errores de red** (reintenta luego) de **errores definitivos de base de datos** (por ejemplo, marcar offline un hábito que borraste desde otro dispositivo), descartando solo la operación inválida para no trabar el resto.
 
----
-
-## 🛡️ Seguridad
-
-Tsigo sigue un enfoque de seguridad pragmática documentado en [`SECURITY.md`](SECURITY.md):
-- **OAuth 2.0 con PKCE** para inicio de sesión con Google (sin almacenar contraseñas).
-- **Política de contraseñas** basada en NIST SP 800-63B + **2FA opcional (TOTP)** en Ajustes.
-- **Row Level Security (RLS)** en PostgreSQL contra accesos cruzados entre usuarios (OWASP API1 / IDOR).
-- **Mínimo privilegio en Google Calendar:** integración vía enlaces oficiales `RRULE` y `.ics` sin guardar tokens de Google.
-- **Security Headers HTTP** configurados en [`vercel.json`](vercel.json) (`HSTS`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
+3. **Seguridad pragmática desde la base de datos**
+   La app usa **OAuth 2.0 con PKCE** para Google y **Row Level Security (RLS)** en PostgreSQL (`auth.uid() = user_id`), garantizando a nivel motor de base de datos que ningún usuario pueda leer ni modificar hábitos ajenos. También incluye políticas de contraseña, recuperación de clave, eliminación segura de cuenta (`delete_own_account`) y 2FA opcional (detallado en [`SECURITY.md`](SECURITY.md)).
 
 ---
 
@@ -70,20 +53,21 @@ Tsigo sigue un enfoque de seguridad pragmática documentado en [`SECURITY.md`](S
 
 ```text
 lib/
-├── main.dart                     # Inicialización (SharedPreferences, Supabase PKCE, ProviderScope)
-├── app/                          # Tema OLED/Light, TsigoApp y providers globales
-├── core/                         # CalendarDate, AppStrings (ES/EN), PasswordPolicy, SupabaseConfig
+├── main.dart                     # Inicialización (SharedPreferences, Supabase PKCE, sesión)
+├── app/                          # Tema, TsigoApp y providers globales
+├── core/                         # CalendarDate, traducciones ES/EN, política de contraseñas
 └── features/
-    ├── auth/                     # Autenticación Supabase y 2FA (TOTP)
-    ├── calendar/                 # Generador RFC-5545 RRULE, Google Calendar URL y .ics
+    ├── auth/                     # Login Google/Email, recuperación de clave, 2FA y borrado de cuenta
+    ├── calendar/                 # Enlaces recurrentes a Google Calendar (RRULE) y .ics
     ├── habits/
-    │   ├── domain/               # Entidades, HabitFrequency (sealed), HabitStatsCalculator, contrato HabitRepository
-    │   ├── data/                 # Mappers, BackupSerializer, Local, Supabase y OfflineFirstHabitRepository (Outbox)
-    │   └── presentation/         # Riverpod providers, HabitHeatmap (CustomPainter), pantallas y modales
-    ├── onboarding/               # Pantalla inicial de bienvenida e inicio de sesión en 1 paso
-    └── settings/                 # Ajustes, tema, idioma, 2FA y backup JSON
-supabase/migrations/              # Migración SQL de PostgreSQL con RLS y Realtime
-test/                             # 50 tests unitarios, de datos Offline-First y de widgets
+    │   ├── domain/               # Entidades, cálculo de rachas y contrato del repositorio
+    │   ├── data/                 # Caché local, Supabase, cola offline-first y migración de invitado
+    │   └── presentation/         # Heatmaps (CustomPainter), matriz 5 días, detalle y reordenamiento
+    ├── onboarding/               # Pantalla inicial de acceso en 1 paso
+    └── settings/                 # Ajustes, backup JSON y sección de seguridad avanzada
+supabase/migrations/              # Esquema PostgreSQL con RLS, Realtime y RPC de borrado de cuenta
+web/                              # PWA manifest, splash y Service Worker offline (sw.js)
+test/                             # Tests unitarios, de sincronización offline y de interfaz
 ```
 
 ---
@@ -100,19 +84,15 @@ cd Tsigo
 flutter pub get
 ```
 
-### 2. Ejecutar en modo local (sin configuración extra)
+### 2. Correr en modo local (sin configurar nada)
 ```bash
-# Web (recomendado para probar rápido o simular iPhone en DevTools)
 flutter run -d web-server --web-port 8080 --release
-
-# Windows Desktop
-flutter run -d windows
 ```
 
 ### 3. (Opcional) Activar sincronización en la nube con Supabase
-1. Creá un proyecto gratuito en [Supabase](https://supabase.com/) y ejecutá la migración [`supabase/migrations/20261216_001_initial_schema.sql`](supabase/migrations/20261216_001_initial_schema.sql) en el SQL Editor.
+1. Creá un proyecto gratuito en [Supabase](https://supabase.com/) y ejecutá en el SQL Editor las migraciones en [`supabase/migrations/`](supabase/migrations/).
 2. Copiá [`env.example.json`](env.example.json) a `env.json` (ignorado por Git) y completá `SUPABASE_URL` y `SUPABASE_ANON_KEY`.
-3. Ejecutá pasando el archivo de entorno:
+3. Ejecutá pasando las variables de entorno:
    ```bash
    flutter run -d web-server --web-port 8080 --dart-define-from-file=env.json
    ```
@@ -120,7 +100,7 @@ flutter run -d windows
 ### 4. Correr verificaciones y tests
 ```bash
 dart format --output=none --set-exit-if-changed .
-flutter analyze
+flutter analyze --fatal-infos
 flutter test
 ```
 
@@ -128,15 +108,14 @@ flutter test
 
 ## 🗺️ Roadmap
 
-- [x] Arquitectura Clean Architecture por features + linter estricto
-- [x] Motor de dominio con 3 frecuencias, rachas y 50 tests automatizados
-- [x] Arquitectura Offline-First (caché local + Outbox Queue persistente + Supabase PostgreSQL con RLS y Realtime)
-- [x] Interfaz OLED estilo iOS, heatmaps `CustomPainter` con gradualidad y vista rápida de 5 días
-- [x] Integración Google Calendar (`RRULE`) y Apple Calendar (`.ics`)
-- [x] Seguridad: OAuth PKCE, política de contraseñas, 2FA TOTP opcional, recuperación de clave, `SECURITY.md` y CI
-- [x] Optimistic UI instantánea (0 ms) + despliegue continuo Web PWA en Vercel ([tsigo.vercel.app](https://tsigo.vercel.app))
-- [ ] Integraciones conectadas con Notion y Slack
-- [ ] Releases automatizados de instaladores `.exe` (Windows) y `.apk` (Android)
+- [x] Vista rápida de 5 días como portada + detalle con estadísticas y heatmaps de 52 semanas
+- [x] Rachas precisas para hábitos diarios, días específicos y metas semanales
+- [x] Modo Offline-First real (caché local + cola persistente + Service Worker PWA)
+- [x] Sincronización en la nube con Supabase PostgreSQL + RLS + migración desde modo invitado
+- [x] Reordenamiento manual, backup JSON, agenda en Google/Apple Calendar y borrado de cuenta
+- [x] CI automatizado en GitHub Actions + despliegue continuo a Vercel ([tsigo.vercel.app](https://tsigo.vercel.app))
+- [ ] Instaladores nativos para Windows (`.exe`) y Android (`.apk`)
+- [ ] Hábitos con metas numéricas (ej. litros de agua, páginas leídas) y recordatorios push
 
 ---
 

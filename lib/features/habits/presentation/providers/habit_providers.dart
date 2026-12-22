@@ -7,6 +7,7 @@ import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tsigo/features/habits/data/repositories/local_habit_repository.dart';
 import 'package:tsigo/features/habits/data/repositories/offline_first_habit_repository.dart';
 import 'package:tsigo/features/habits/data/repositories/supabase_habit_repository.dart';
+import 'package:tsigo/features/habits/data/services/guest_data_migrator.dart';
 import 'package:tsigo/features/habits/data/services/habit_backup_serializer.dart';
 import 'package:tsigo/features/habits/domain/entities/habit.dart';
 import 'package:tsigo/features/habits/domain/entities/habit_completion.dart';
@@ -59,6 +60,11 @@ final habitRepositoryProvider = Provider<HabitRepository>((ref) {
       prefs: prefs,
       queueKey: 'tsigo_queue_${user.id}',
     );
+    // Preserve any habits created in guest mode before creating/signing into an
+    // account by merging them non-destructively into the user's cloud repo.
+    unawaited(
+      GuestDataMigrator.migrateIfPresent(prefs: prefs, target: offlineFirst),
+    );
     ref.onDispose(() {
       unawaited(offlineFirst.dispose());
     });
@@ -70,6 +76,18 @@ final habitRepositoryProvider = Provider<HabitRepository>((ref) {
     unawaited(localRepo.dispose());
   });
   return localRepo;
+});
+
+/// Emits live offline-first sync queue status (pending mutations and whether
+/// a brand-new device is awaiting its first cloud hydration snapshot).
+final offlineSyncStatusProvider = StreamProvider<OfflineSyncStatus>((ref) {
+  final repo = ref.watch(habitRepositoryProvider);
+  if (repo is OfflineFirstHabitRepository) {
+    return repo.watchSyncStatus();
+  }
+  return Stream<OfflineSyncStatus>.value(
+    const OfflineSyncStatus(pendingCount: 0, isAwaitingInitialCloudSync: false),
+  );
 });
 
 final habitsStreamProvider = StreamProvider<List<Habit>>((ref) {
@@ -294,6 +312,18 @@ final class HabitActions {
     _ref.invalidate(habitsStreamProvider);
   }
 
+  Future<void> reorderHabits(List<String> orderedIds) async {
+    await _repo.reorderHabits(orderedIds);
+    _ref.invalidate(habitsStreamProvider);
+  }
+
+  Future<void> syncPendingNow() async {
+    final repo = _repo;
+    if (repo is OfflineFirstHabitRepository) {
+      await repo.syncPending();
+    }
+  }
+
   Future<bool> toggleCompletion(String habitId, CalendarDate date) async {
     final baseDates =
         _ref.read(allCompletionsStreamProvider).asData?.value[habitId] ??
@@ -324,9 +354,14 @@ final class HabitActions {
 
   /// Seeds three realistic sample habits with ~60 days of history so first-time
   /// visitors (e.g., from LinkedIn/GitHub) can explore Tsigo immediately.
+  ///
+  /// Uses [HabitRepository.mergeData] (never destructive replacement) so real
+  /// cloud habits can never be wiped accidentally on a new device.
   Future<void> loadSampleHabits({required bool isSpanish}) async {
     final today = _ref.read(todayProvider);
     final created = today.subtractDays(75);
+    final existingCount =
+        _ref.read(habitsStreamProvider).asData?.value.length ?? 0;
 
     final readId = _uuid.v4();
     final gymId = _uuid.v4();
@@ -343,7 +378,7 @@ final class HabitActions {
         colorValue: 0xFFA3E635,
         frequency: const DailyFrequency(),
         createdAt: created,
-        sortOrder: 0,
+        sortOrder: existingCount,
       ),
       Habit(
         id: gymId,
@@ -359,7 +394,7 @@ final class HabitActions {
           DateTime.friday,
         }),
         createdAt: created,
-        sortOrder: 1,
+        sortOrder: existingCount + 1,
       ),
       Habit(
         id: codeId,
@@ -371,7 +406,7 @@ final class HabitActions {
         colorValue: 0xFFA78BFA,
         frequency: WeeklyGoalFrequency(4),
         createdAt: created,
-        sortOrder: 2,
+        sortOrder: existingCount + 2,
       ),
     ];
 
@@ -413,7 +448,9 @@ final class HabitActions {
       }
     }
 
-    await _repo.replaceAllData(habits: habits, completions: completions);
+    await _repo.mergeData(habits: habits, completions: completions);
+    _ref.invalidate(habitsStreamProvider);
+    _ref.invalidate(allCompletionsStreamProvider);
   }
 
   /// Exports all habits (including archived) and completions to JSON.

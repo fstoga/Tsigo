@@ -117,24 +117,35 @@ abstract final class HabitStatsCalculator {
     Set<int> weekdays,
     CalendarDate today,
   ) {
-    final pastOrToday =
-        completedDates.where((date) => !date.isAfter(today)).toList()
+    // Only scheduled weekdays count toward the streak so bonus completions on
+    // rest days cannot artificially inflate it (they still appear in the
+    // heatmap and total completions).
+    final scheduledPastOrToday =
+        completedDates
+            .where(
+              (date) => !date.isAfter(today) && weekdays.contains(date.weekday),
+            )
+            .toList()
           ..sort((a, b) => b.compareTo(a));
 
-    if (pastOrToday.isEmpty) return 0;
+    if (scheduledPastOrToday.isEmpty) return 0;
 
-    // If any scheduled weekday strictly between the latest completion and today
-    // was missed, the active streak is broken. Today itself still has a grace
-    // period until the day ends.
-    if (_hasMissedScheduledDayBetween(pastOrToday.first, today, weekdays)) {
+    // If any scheduled weekday strictly between the latest scheduled completion
+    // and today was missed, the active streak is broken. Today itself still has
+    // a grace period until the day ends.
+    if (_hasMissedScheduledDayBetween(
+      scheduledPastOrToday.first,
+      today,
+      weekdays,
+    )) {
       return 0;
     }
 
     var streak = 1;
-    for (var i = 1; i < pastOrToday.length; i++) {
+    for (var i = 1; i < scheduledPastOrToday.length; i++) {
       if (_hasMissedScheduledDayBetween(
-        pastOrToday[i],
-        pastOrToday[i - 1],
+        scheduledPastOrToday[i],
+        scheduledPastOrToday[i - 1],
         weekdays,
       )) {
         break;
@@ -148,9 +159,12 @@ abstract final class HabitStatsCalculator {
     Set<CalendarDate> completedDates,
     Set<int> weekdays,
   ) {
-    if (completedDates.isEmpty) return 0;
+    final sorted =
+        completedDates.where((date) => weekdays.contains(date.weekday)).toList()
+          ..sort();
 
-    final sorted = completedDates.toList()..sort();
+    if (sorted.isEmpty) return 0;
+
     var best = 1;
     var run = 1;
 

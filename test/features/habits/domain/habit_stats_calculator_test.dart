@@ -209,8 +209,10 @@ void main() {
       expect(stats.bestStreak, 2);
     });
 
-    test('rewards bonus completion on an unscheduled day', () {
-      // Dec 14 (Mon), Dec 15 (Tue - bonus), Dec 16 (Wed).
+    test('does not inflate streak on unscheduled bonus completions', () {
+      // Dec 14 (Mon), Dec 15 (Tue - bonus off-day), Dec 16 (Wed).
+      // Streak reflects only the 2 scheduled days, while totalCompletions keeps
+      // all 3 completions so the bonus day still shows in stats & heatmap.
       final habit = _makeHabit(
         frequency: mwf,
         createdAt: CalendarDate(2026, 12, 1),
@@ -226,8 +228,9 @@ void main() {
         today: CalendarDate(2026, 12, 16),
       );
 
-      expect(stats.currentStreak, 3);
-      expect(stats.bestStreak, 3);
+      expect(stats.currentStreak, 2);
+      expect(stats.bestStreak, 2);
+      expect(stats.totalCompletions, 3);
     });
   });
 

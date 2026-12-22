@@ -16,6 +16,7 @@ class HabitWeekMatrix extends StatelessWidget {
     required this.strings,
     required this.onToggleDate,
     required this.onOpenDetail,
+    this.onReorder,
     this.scrollController,
   });
 
@@ -24,6 +25,7 @@ class HabitWeekMatrix extends StatelessWidget {
   final AppStrings strings;
   final void Function(String habitId, CalendarDate date) onToggleDate;
   final ValueChanged<String> onOpenDetail;
+  final VoidCallback? onReorder;
   final ScrollController? scrollController;
 
   @override
@@ -51,14 +53,42 @@ class HabitWeekMatrix extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  strings.habitsCountLabel(items.length),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: tokens.mutedText,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        strings.habitsCountLabel(items.length),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: tokens.mutedText,
+                        ),
+                      ),
+                    ),
+                    if (onReorder != null && items.length > 1) ...[
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message: strings.reorderHabitsTitle,
+                        child: InkWell(
+                          key: const Key('reorder-habits-button'),
+                          onTap: onReorder,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.swap_vert_rounded,
+                              size: 16,
+                              color: tokens.mutedText,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               Row(

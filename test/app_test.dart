@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsigo/app/app.dart';
 import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/core/date/calendar_date.dart';
+import 'package:tsigo/features/habits/data/repositories/offline_first_habit_repository.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
 
 Future<Widget> _buildTestApp({bool onboardingDone = true}) async {
@@ -143,5 +144,51 @@ void main() {
 
     expect(find.text('Leer 20 minutos'), findsNothing);
     expect(find.text('Entrenar fuerza'), findsOneWidget);
+  });
+
+  testWidgets('opens reorder habits dialog and shows pending sync badge', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'tsigo_language': 'es',
+      'tsigo_onboarding_done': true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          todayProvider.overrideWithValue(CalendarDate(2026, 12, 16)),
+          offlineSyncStatusProvider.overrideWith(
+            (ref) => Stream<OfflineSyncStatus>.value(
+              const OfflineSyncStatus(
+                pendingCount: 2,
+                isAwaitingInitialCloudSync: false,
+              ),
+            ),
+          ),
+        ],
+        child: const TsigoApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Pending sync indicator appears subtly with count.
+    expect(find.byKey(const Key('pending-sync-badge')), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('load-sample-habits-button')));
+    await tester.pumpAndSettle();
+
+    // Open reorder dialog from Home matrix header.
+    await tester.tap(find.byKey(const Key('reorder-habits-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ordenar hábitos'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('save-reorder-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('3 HÁBITOS'), findsOneWidget);
   });
 }

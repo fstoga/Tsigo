@@ -183,6 +183,27 @@ final class LocalHabitRepository implements HabitRepository {
   }
 
   @override
+  Future<void> mergeData({
+    required List<Habit> habits,
+    required List<HabitCompletion> completions,
+  }) async {
+    for (final habit in habits) {
+      _habits[habit.id] = habit;
+    }
+
+    for (final completion in completions) {
+      if (_habits.containsKey(completion.habitId)) {
+        _completions.putIfAbsent(
+          completion.habitId,
+          () => <CalendarDate, HabitCompletion>{},
+        )[completion.date] = completion;
+      }
+    }
+
+    await _persistAndNotify();
+  }
+
+  @override
   Future<void> replaceAllData({
     required List<Habit> habits,
     required List<HabitCompletion> completions,

@@ -5,7 +5,8 @@ Tsigo is designed with **pragmatic defense-in-depth**: strong protection for use
 ## 1. Authentication & Account Protection
 - **OAuth 2.0 with PKCE (`AuthFlowType.pkce`):** Google Sign-In delegates authentication to Google's official identity provider using Proof Key for Code Exchange (PKCE), preventing authorization code interception on web and mobile clients. Tsigo never sees or stores Google passwords.
 - **Strong Password Policy (Email Sign-Up):** Client-side evaluation (`PasswordPolicy`) enforces a minimum of 10 characters with mixed case and digits/symbols (or 16+ character passphrases) and rejects common weak passwords. Passwords are hashed server-side by Supabase Auth (`bcrypt`).
-- **Optional 2FA (TOTP):** Users can enable Time-based One-Time Password (TOTP) multi-factor authentication in **Settings** using Apple Passwords, Google Authenticator, or any RFC-6238 authenticator app.
+- **Optional 2FA (TOTP):** Users can enable Time-based One-Time Password (TOTP) multi-factor authentication under **Settings → Advanced security** using Apple Passwords, Google Authenticator, or any RFC-6238 authenticator app.
+- **Self-Service Account Deletion:** Authenticated users can permanently delete their account and cascaded cloud data via a hardened `SECURITY DEFINER` RPC (`public.delete_own_account` in [`supabase/migrations/20261222_002_delete_own_account.sql`](supabase/migrations/20261222_002_delete_own_account.sql)) that operates exclusively on `auth.uid()`.
 
 ## 2. Database Isolation (OWASP API1 / IDOR Mitigation)
 - **PostgreSQL Row Level Security (RLS):** Every table (`public.habits`, `public.habit_completions`) has RLS enabled in [`supabase/migrations/20261216_001_initial_schema.sql`](supabase/migrations/20261216_001_initial_schema.sql).

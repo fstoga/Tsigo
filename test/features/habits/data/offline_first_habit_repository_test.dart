@@ -2,17 +2,21 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tsigo/core/date/calendar_date.dart';
 import 'package:tsigo/features/habits/data/repositories/local_habit_repository.dart';
 import 'package:tsigo/features/habits/data/repositories/offline_first_habit_repository.dart';
+import 'package:tsigo/features/habits/data/services/guest_data_migrator.dart';
 import 'package:tsigo/features/habits/domain/entities/habit.dart';
 import 'package:tsigo/features/habits/domain/entities/habit_completion.dart';
 import 'package:tsigo/features/habits/domain/entities/habit_frequency.dart';
 import 'package:tsigo/features/habits/domain/repositories/habit_repository.dart';
 
-/// Fake cloud repository whose network availability can be toggled in tests.
+/// Fake cloud repository whose network availability and FK integrity can be
+/// controlled in tests.
 final class _FakeCloudRepository implements HabitRepository {
   bool isOnline = true;
+  bool enforceForeignKeys = false;
   final Map<String, Habit> habits = <String, Habit>{};
   final Map<String, Set<CalendarDate>> completions =
       <String, Set<CalendarDate>>{};
@@ -95,11 +99,33 @@ final class _FakeCloudRepository implements HabitRepository {
     required bool completed,
   }) async {
     _ensureOnline();
+    if (enforceForeignKeys && completed && !habits.containsKey(habitId)) {
+      throw const PostgrestException(
+        message: 'insert or update on table "habit_completions" violates FK',
+        code: '23503',
+      );
+    }
     final set = completions.putIfAbsent(habitId, () => <CalendarDate>{});
     if (completed) {
       set.add(date);
     } else {
       set.remove(date);
+    }
+  }
+
+  @override
+  Future<void> mergeData({
+    required List<Habit> habits,
+    required List<HabitCompletion> completions,
+  }) async {
+    _ensureOnline();
+    for (final habit in habits) {
+      this.habits[habit.id] = habit;
+    }
+    for (final c in completions) {
+      this.completions
+          .putIfAbsent(c.habitId, () => <CalendarDate>{})
+          .add(c.date);
     }
   }
 
@@ -177,7 +203,47 @@ void main() {
   );
 
   test(
-    'hydrates local cache from remote changes made on another device',
+    'drops permanent Postgres FK errors instead of blocking the sync queue',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final cloud = _FakeCloudRepository()
+        ..isOnline = false
+        ..enforceForeignKeys = true;
+
+      final repo = OfflineFirstHabitRepository(
+        local: LocalHabitRepository(prefs, storageKey: 'cache_u_fk'),
+        remote: cloud,
+        prefs: prefs,
+        queueKey: 'queue_u_fk',
+      );
+      addTearDown(() async {
+        await repo.dispose();
+        await cloud.dispose();
+      });
+
+      final day = CalendarDate(2026, 12, 22);
+      final validHabit = _habit('h-valid', 'Agua');
+
+      // 1. Offline user marks a habit that was deleted from another device,
+      //    then creates a brand new valid habit behind it in the queue.
+      await repo.setCompletion('h-deleted-on-pc', day, completed: true);
+      await repo.saveHabit(validHabit);
+      expect(repo.pendingCount, 2);
+
+      // 2. Back online: the FK violation (23503) is discarded and the valid
+      //    habit behind it still syncs cleanly!
+      cloud.isOnline = true;
+      await repo.syncPending();
+
+      expect(repo.pendingCount, 0);
+      expect(cloud.habits['h-valid'], equals(validHabit));
+      expect(cloud.completions.containsKey('h-deleted-on-pc'), isFalse);
+    },
+  );
+
+  test(
+    'hydrates local cache from remote and clears initial-sync flag',
     () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final prefs = await SharedPreferences.getInstance();
@@ -194,6 +260,9 @@ void main() {
         await cloud.dispose();
       });
 
+      // Fresh device starts awaiting first cloud snapshot.
+      expect(repo.currentSyncStatus.isAwaitingInitialCloudSync, isTrue);
+
       // Simulate habit created on iPhone arriving via Realtime.
       final remoteHabit = _habit('h-iphone', 'Creatina');
       final day = CalendarDate(2026, 12, 22);
@@ -203,8 +272,89 @@ void main() {
 
       await Future<void>.delayed(const Duration(milliseconds: 20));
 
+      expect(repo.currentSyncStatus.isAwaitingInitialCloudSync, isFalse);
       expect(await repo.watchHabits().first, [remoteHabit]);
       expect(await repo.watchCompletionsForHabit('h-iphone').first, {day});
+    },
+  );
+
+  test(
+    'mergeData preserves existing cloud habits without overwriting them',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final cloud = _FakeCloudRepository()..isOnline = true;
+      final existing = _habit('h-real', 'Mi hábito real');
+      cloud.habits['h-real'] = existing;
+
+      final repo = OfflineFirstHabitRepository(
+        local: LocalHabitRepository(prefs, storageKey: 'cache_u3'),
+        remote: cloud,
+        prefs: prefs,
+        queueKey: 'queue_u3',
+      );
+      addTearDown(() async {
+        await repo.dispose();
+        await cloud.dispose();
+      });
+
+      final sample = _habit('h-sample', 'Leer 20 min');
+      await repo.mergeData(
+        habits: [sample],
+        completions: [
+          HabitCompletion(
+            habitId: sample.id,
+            date: CalendarDate(2026, 12, 22),
+            completedAt: DateTime.utc(2026, 12, 22),
+          ),
+        ],
+      );
+      await repo.syncPending();
+
+      expect(cloud.habits.keys, containsAll(['h-real', 'h-sample']));
+    },
+  );
+
+  test(
+    'GuestDataMigrator merges guest habits into account and clears guest key',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+
+      // 1. User creates a habit while in guest mode.
+      final guestRepo = LocalHabitRepository(prefs);
+      final guestHabit = _habit('h-guest', 'Gimnasio');
+      final day = CalendarDate(2026, 12, 22);
+      await guestRepo.saveHabit(guestHabit);
+      await guestRepo.setCompletion(guestHabit.id, day, completed: true);
+      await guestRepo.dispose();
+
+      // 2. User creates an account -> guest habits migrate non-destructively.
+      final cloud = _FakeCloudRepository()..isOnline = true;
+      final existingCloudHabit = _habit('h-cloud', 'Inglés');
+      cloud.habits[existingCloudHabit.id] = existingCloudHabit;
+
+      final accountRepo = OfflineFirstHabitRepository(
+        local: LocalHabitRepository(prefs, storageKey: 'cache_u_mig'),
+        remote: cloud,
+        prefs: prefs,
+        queueKey: 'queue_u_mig',
+      );
+      addTearDown(() async {
+        await accountRepo.dispose();
+        await cloud.dispose();
+      });
+
+      final migratedCount = await GuestDataMigrator.migrateIfPresent(
+        prefs: prefs,
+        target: accountRepo,
+      );
+      await accountRepo.syncPending();
+
+      expect(migratedCount, 1);
+      expect(prefs.getString(LocalHabitRepository.defaultStorageKey), isNull);
+      expect(cloud.habits.keys, containsAll(['h-cloud', 'h-guest']));
+      expect(cloud.completions['h-guest'], {day});
     },
   );
 }

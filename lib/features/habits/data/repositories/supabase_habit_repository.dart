@@ -171,6 +171,33 @@ final class SupabaseHabitRepository implements HabitRepository {
   }
 
   @override
+  Future<void> mergeData({
+    required List<Habit> habits,
+    required List<HabitCompletion> completions,
+  }) async {
+    if (habits.isNotEmpty) {
+      await client
+          .from(_habitsTable)
+          .upsert(
+            habits
+                .map((h) => HabitMapper.habitToMap(h, userId: userId))
+                .toList(),
+          );
+    }
+
+    if (completions.isNotEmpty) {
+      await client
+          .from(_completionsTable)
+          .upsert(
+            completions
+                .map((c) => HabitMapper.completionToMap(c, userId: userId))
+                .toList(),
+            onConflict: 'habit_id,date',
+          );
+    }
+  }
+
+  @override
   Future<void> replaceAllData({
     required List<Habit> habits,
     required List<HabitCompletion> completions,

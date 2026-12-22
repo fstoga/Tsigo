@@ -162,6 +162,15 @@ final class AuthActions {
     await client.auth.signOut();
   }
 
+  /// Permanently deletes the signed-in user's account and cascaded cloud data
+  /// via the `public.delete_own_account` SECURITY DEFINER RPC.
+  Future<void> deleteAccount() async {
+    final client = _requireClient();
+    await client.rpc<void>('delete_own_account');
+    SessionMarker.clear();
+    await client.auth.signOut();
+  }
+
   /// Returns all verified TOTP factors currently enrolled for the signed-in user.
   Future<List<Factor>> listVerifiedTotpFactors() async {
     final client = _requireClient();

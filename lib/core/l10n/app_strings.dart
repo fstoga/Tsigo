@@ -166,6 +166,34 @@ final class AppStrings {
   String get keepSignedInLabel =>
       isSpanish ? 'Mantener la sesión iniciada' : 'Keep me signed in';
   String get homeTooltip => isSpanish ? 'Ir al inicio' : 'Go to home';
+  String get syncingCloudData =>
+      isSpanish ? 'Sincronizando tus hábitos...' : 'Syncing your habits...';
+  String pendingSyncTooltip(int count) => isSpanish
+      ? '$count cambio${count == 1 ? '' : 's'} pendiente${count == 1 ? '' : 's'} de sincronizar (tocar para reintentar)'
+      : '$count pending change${count == 1 ? '' : 's'} to sync (tap to retry)';
+  String get reorderHabitsTitle =>
+      isSpanish ? 'Ordenar hábitos' : 'Reorder habits';
+  String get reorderHabitsHint => isSpanish
+      ? 'Arrastrá cada hábito para elegir el orden.'
+      : 'Drag each habit to choose the order.';
+  String get done => isSpanish ? 'Listo' : 'Done';
+  String get advancedSecurity =>
+      isSpanish ? 'Seguridad avanzada' : 'Advanced security';
+  String get advancedSecuritySubtitle => isSpanish
+      ? 'Contraseña, 2FA opcional y eliminación de cuenta'
+      : 'Password, optional 2FA, and account deletion';
+  String get deleteAccount => isSpanish ? 'Eliminar cuenta' : 'Delete account';
+  String get deleteAccountConfirmTitle =>
+      isSpanish ? '¿Eliminar tu cuenta?' : 'Delete your account?';
+  String get deleteAccountConfirmBody => isSpanish
+      ? 'Se borrarán permanentemente tu cuenta, todos tus hábitos y tu historial en la nube. Esta acción no se puede deshacer.'
+      : 'This permanently deletes your account, all habits, and cloud history. This action cannot be undone.';
+  String get deleteAccountSuccess => isSpanish
+      ? 'Cuenta eliminada correctamente'
+      : 'Account deleted successfully';
+  String get deleteAccountError => isSpanish
+      ? 'No se pudo eliminar la cuenta. Revisá tu conexión o intentá de nuevo.'
+      : 'Could not delete your account. Check your connection and try again.';
   String get signInWithGoogle =>
       isSpanish ? 'Continuar con Google' : 'Continue with Google';
   String get signInEmail =>

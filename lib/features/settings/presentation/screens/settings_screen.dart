@@ -265,6 +265,61 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _confirmDeleteAccount(
+    BuildContext context,
+    WidgetRef ref,
+    AppStrings strings,
+    String userId,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final authActions = ref.read(authActionsProvider);
+    final prefs = ref.read(sharedPreferencesProvider);
+    final settingsNotifier = ref.read(appSettingsProvider.notifier);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings.deleteAccountConfirmTitle),
+        content: Text(strings.deleteAccountConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            key: const Key('confirm-delete-account-button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(strings.deleteAccount),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      await authActions.deleteAccount();
+      await prefs.remove('tsigo_cache_$userId');
+      await prefs.remove('tsigo_queue_$userId');
+      ref.read(guestModeProvider.notifier).exitGuestMode();
+      await settingsNotifier.openSignInOnboarding();
+      messenger.showSnackBar(
+        SnackBar(content: Text(strings.deleteAccountSuccess)),
+      );
+      if (context.mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    } on Exception {
+      messenger.showSnackBar(
+        SnackBar(content: Text(strings.deleteAccountError)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appSettingsProvider);
@@ -388,57 +443,20 @@ class SettingsScreen extends ConsumerWidget {
                               ],
                             )
                           else
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                OutlinedButton.icon(
-                                  onPressed: () => unawaited(
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) =>
-                                            const UpdatePasswordScreen(
-                                              popOnComplete: true,
-                                            ),
-                                      ),
-                                    ),
-                                  ),
-                                  icon: const Icon(
-                                    Icons.lock_reset_rounded,
-                                    size: 18,
-                                  ),
-                                  label: Text(strings.changePassword),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: () => unawaited(
-                                    _manageTwoFactor(context, ref, strings),
-                                  ),
-                                  icon: const Icon(
-                                    Icons.verified_user_outlined,
-                                    size: 18,
-                                  ),
-                                  label: Text(strings.twoFactorTitle),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: () => unawaited(() async {
-                                    await authActions.signOut();
-                                    ref
-                                        .read(guestModeProvider.notifier)
-                                        .exitGuestMode();
-                                    await settingsNotifier
-                                        .openSignInOnboarding();
-                                    if (context.mounted) {
-                                      Navigator.of(context)
-                                          .popUntil((route) => route.isFirst);
-                                    }
-                                  }()),
-                                  icon: const Icon(
-                                    Icons.logout_rounded,
-                                    size: 18,
-                                  ),
-                                  label: Text(strings.signOut),
-                                ),
-                              ],
+                            OutlinedButton.icon(
+                              onPressed: () => unawaited(() async {
+                                await authActions.signOut();
+                                ref
+                                    .read(guestModeProvider.notifier)
+                                    .exitGuestMode();
+                                await settingsNotifier.openSignInOnboarding();
+                                if (context.mounted) {
+                                  Navigator.of(context)
+                                      .popUntil((route) => route.isFirst);
+                                }
+                              }()),
+                              icon: const Icon(Icons.logout_rounded, size: 18),
+                              label: Text(strings.signOut),
                             ),
                         ],
                       ],
@@ -531,6 +549,97 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (authActions.isCloudAvailable && user != null) ...[
+                  const SizedBox(height: 20),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Theme(
+                      data: Theme.of(context)
+                          .copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        key: const Key('advanced-security-tile'),
+                        leading: Icon(
+                          Icons.shield_outlined,
+                          color: tokens.mutedText,
+                        ),
+                        title: Text(
+                          strings.advancedSecurity,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          strings.advancedSecuritySubtitle,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: tokens.mutedText,
+                          ),
+                        ),
+                        children: [
+                          Divider(height: 1, color: tokens.cardBorder),
+                          ListTile(
+                            leading: const Icon(Icons.lock_reset_rounded),
+                            title: Text(strings.changePassword),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () => unawaited(
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const UpdatePasswordScreen(
+                                    popOnComplete: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Divider(height: 1, color: tokens.cardBorder),
+                          ListTile(
+                            leading: const Icon(Icons.verified_user_outlined),
+                            title: Text(strings.twoFactorTitle),
+                            subtitle: Text(
+                              strings.twoFactorOptionalSubtitle,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: tokens.mutedText,
+                              ),
+                            ),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () => unawaited(
+                              _manageTwoFactor(context, ref, strings),
+                            ),
+                          ),
+                          Divider(height: 1, color: tokens.cardBorder),
+                          ListTile(
+                            key: const Key('delete-account-tile'),
+                            leading: Icon(
+                              Icons.delete_forever_outlined,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            title: Text(
+                              strings.deleteAccount,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            trailing: Icon(
+                              Icons.chevron_right_rounded,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            onTap: () => unawaited(
+                              _confirmDeleteAccount(
+                                context,
+                                ref,
+                                strings,
+                                user.id,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

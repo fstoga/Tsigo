@@ -8,11 +8,13 @@ import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
 import 'package:tsigo/core/widgets/tsigo_backdrop.dart';
 import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
+import 'package:tsigo/features/habits/data/repositories/offline_first_habit_repository.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
 import 'package:tsigo/features/habits/presentation/screens/habit_detail_screen.dart';
 import 'package:tsigo/features/habits/presentation/screens/habit_form_sheet.dart';
 import 'package:tsigo/features/habits/presentation/widgets/habit_card.dart';
 import 'package:tsigo/features/habits/presentation/widgets/habit_week_matrix.dart';
+import 'package:tsigo/features/habits/presentation/widgets/reorder_habits_dialog.dart';
 import 'package:tsigo/features/habits/presentation/widgets/tsigo_logo.dart';
 import 'package:tsigo/features/settings/presentation/screens/settings_screen.dart';
 
@@ -65,12 +67,33 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     );
   }
 
+  Future<void> _openReorderDialog(
+    BuildContext context,
+    List<HabitWithStats> items,
+    AppStrings strings,
+    HabitActions actions,
+  ) async {
+    final orderedIds = await ReorderHabitsDialog.show(
+      context,
+      habits: items.map((item) => item.habit).toList(growable: false),
+      strings: strings,
+    );
+    if (orderedIds == null) return;
+    await actions.reorderHabits(orderedIds);
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
     final today = ref.watch(todayProvider);
     final showArchived = ref.watch(showArchivedProvider);
     final summariesAsync = ref.watch(habitSummariesProvider);
+    final syncStatus =
+        ref.watch(offlineSyncStatusProvider).asData?.value ??
+        const OfflineSyncStatus(
+          pendingCount: 0,
+          isAwaitingInitialCloudSync: false,
+        );
     final tokens = context.tsigoColors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final actions = ref.read(habitActionsProvider);
@@ -157,6 +180,47 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
             ],
           ),
           actions: [
+            if (syncStatus.pendingCount > 0) ...[
+              Tooltip(
+                message: strings.pendingSyncTooltip(syncStatus.pendingCount),
+                child: GestureDetector(
+                  key: const Key('pending-sync-badge'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => unawaited(actions.syncPendingNow()),
+                  child: Container(
+                    height: 32,
+                    padding: const EdgeInsets.symmetric(horizontal: 9),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.cloud_upload_outlined,
+                          size: 15,
+                          color: Color(0xFFFBBF24),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${syncStatus.pendingCount}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFFBBF24),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             if (authActions.isCloudAvailable && user == null) ...[
               if (isCompactScreen)
                 _HeaderCircleButton(
@@ -263,6 +327,28 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               ),
               data: (items) {
                 if (items.isEmpty) {
+                  if (syncStatus.isAwaitingInitialCloudSync) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            strings.syncingCloudData,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: tokens.mutedText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
                   return _EmptyHabitsState(
                     strings: strings,
                     onCreateHabit: () =>
@@ -283,6 +369,16 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                         today: today,
                         strings: strings,
                         scrollController: _scrollController,
+                        onReorder: items.length > 1
+                            ? () => unawaited(
+                                _openReorderDialog(
+                                  context,
+                                  items,
+                                  strings,
+                                  actions,
+                                ),
+                              )
+                            : null,
                         onToggleDate: (id, date) =>
                             unawaited(actions.toggleCompletion(id, date)),
                         onOpenDetail: (id) => _openDetail(context, id),
