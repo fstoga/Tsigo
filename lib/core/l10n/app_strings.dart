@@ -150,6 +150,11 @@ final class AppStrings {
   String get themeLight => isSpanish ? 'Claro' : 'Light';
   String get languageLabel => isSpanish ? 'Idioma' : 'Language';
   String get languageSystem => isSpanish ? 'Automático' : 'Automatic';
+  String get soundEffectsLabel =>
+      isSpanish ? 'Sonido táctil al marcar' : 'Tactile click sound';
+  String get soundEffectsSubtitle => isSpanish
+      ? 'Clic mecánico suave al completar o desmarcar un hábito'
+      : 'Crisp mechanical click when checking or unchecking a habit';
   String get cloudSync =>
       isSpanish ? 'Sincronización en la nube' : 'Cloud sync';
   String get localGuestMode =>
@@ -253,6 +258,13 @@ final class AppStrings {
   String get newPersonalRecord => isSpanish
       ? '¡Estás en tu mejor racha personal!'
       : 'Personal best streak!';
+  String get noArchivedTitle =>
+      isSpanish ? 'No tenés hábitos archivados' : 'No archived habits';
+  String get noArchivedSubtitle => isSpanish
+      ? 'Deslizá un hábito hacia la izquierda y tocá Archivar para guardarlo acá sin perder su historial.'
+      : 'Swipe a habit left and tap Archive to store it here without losing its history.';
+  String get backToActiveHabits =>
+      isSpanish ? 'Volver a mis hábitos' : 'Back to my habits';
   String get signInWithGoogle =>
       isSpanish ? 'Continuar con Google' : 'Continue with Google';
   String get signInEmail =>

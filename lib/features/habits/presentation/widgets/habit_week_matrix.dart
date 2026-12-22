@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/date/calendar_date.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
+import 'package:tsigo/core/widgets/tactile_check_burst.dart';
 import 'package:tsigo/features/habits/domain/entities/habit.dart';
 import 'package:tsigo/features/habits/presentation/constants/habit_visuals.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
@@ -752,7 +753,11 @@ class _MatrixCell extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: box,
+        child: TactileCheckBurst(
+          isCompleted: isCompleted,
+          burstColor: habitColor,
+          child: box,
+        ),
       ),
     );
   }

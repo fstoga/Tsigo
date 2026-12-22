@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tsigo/app/theme.dart';
 import 'package:tsigo/core/date/calendar_date.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
+import 'package:tsigo/core/widgets/tactile_check_burst.dart';
 import 'package:tsigo/features/habits/domain/entities/habit_frequency.dart';
 import 'package:tsigo/features/habits/presentation/constants/habit_visuals.dart';
 import 'package:tsigo/features/habits/presentation/providers/habit_providers.dart';
@@ -163,31 +164,35 @@ class HabitCard extends StatelessWidget {
                         key: Key('toggle-today-${habit.id}'),
                         behavior: HitTestBehavior.opaque,
                         onTap: isTodayDisabled ? null : onToggleToday,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 170),
-                          curve: Curves.easeOut,
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: isTodayDisabled
-                                ? tokens.futureTile
-                                : isDone
-                                ? habitColor
-                                : habitColor.withValues(
-                                    alpha: isDark ? 0.16 : 0.14,
-                                  ),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            isTodayDisabled
-                                ? Icons.remove_rounded
-                                : Icons.check_rounded,
-                            size: 20,
-                            color: isTodayDisabled
-                                ? tokens.mutedText.withValues(alpha: 0.45)
-                                : isDone
-                                ? _contrastOn(habitColor)
-                                : habitColor.withValues(alpha: 0.75),
+                        child: TactileCheckBurst(
+                          isCompleted: isDone,
+                          burstColor: habitColor,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 170),
+                            curve: Curves.easeOut,
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: isTodayDisabled
+                                  ? tokens.futureTile
+                                  : isDone
+                                  ? habitColor
+                                  : habitColor.withValues(
+                                      alpha: isDark ? 0.16 : 0.14,
+                                    ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              isTodayDisabled
+                                  ? Icons.remove_rounded
+                                  : Icons.check_rounded,
+                              size: 20,
+                              color: isTodayDisabled
+                                  ? tokens.mutedText.withValues(alpha: 0.45)
+                                  : isDone
+                                  ? _contrastOn(habitColor)
+                                  : habitColor.withValues(alpha: 0.75),
+                            ),
                           ),
                         ),
                       ),

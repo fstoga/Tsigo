@@ -7,7 +7,7 @@
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3ECF8E?logo=supabase&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-4ADE80)
 
-> 🚀 **Probá Tsigo en vivo (Web y PWA instalable en iPhone):** **https://tsigo.vercel.app**
+> 🚀 **Probá Tsigo en vivo (Web y PWA instalable en iPhone y Android):** **https://tsigo.vercel.app**
 
 **Tsigo** es un *habit tracker* gratuito y minimalista hecho en **Flutter Web (PWA)** + **Supabase**, pensado para entrar, marcar tus hábitos en dos segundos y salir — sin paywalls, sin pantallas recargadas y funcionando incluso sin conexión a internet.
 
@@ -21,15 +21,16 @@ subilo a `docs/demo.gif` y descomentá la línea de abajo para que se vea direct
 
 ## ✨ Qué podés hacer en Tsigo
 
-- **Entrar, marcar y salir (Home minimalista):** la portada es una **vista rápida de los últimos 5 días** para registrar toda tu rutina en un toque, y podés cambiar a la vista de **tarjetas con heatmaps** cuando quieras ver el panorama completo.
-- **Detalle por hábito con estadísticas claras:** racha actual, mejor racha, constancia de los últimos 30 días, resumen mensual, gráfico de días de la semana más fuertes, heatmap anual de 52 semanas y calendario mensual interactivo.
+- **Probar al instante sin registrarte:** entrás directo a usar la app (hasta 2 hábitos como invitado) y, si después creás tu cuenta con Google o email, tus hábitos se migran automáticamente a la nube sin perder nada.
+- **Entrar, marcar y salir (Home minimalista):** la portada es una **vista rápida de los últimos 5 días** con columna `HOY` destacada, tildes claros (`✓`), rachas activas con fuego 🔥 y nombres largos desplegables al tocarlos. También podés alternar a la vista de **tarjetas con heatmaps**.
+- **Gestos rápidos estilo iOS / WhatsApp:** deslizá cualquier hábito hacia la izquierda para **Archivar / Restaurar** (con *Deshacer*) o **Eliminar**, y filtrá para ver **solo tus hábitos archivados** cuando los necesites.
+- **Detalle por hábito con motivación y métricas claras:** próximo hito de racha o récord personal 🏆, racha actual, mejor racha, constancia de 30 días, resumen mensual, gráfico de días más fuertes, heatmap anual de 52 semanas y calendario mensual interactivo.
 - **3 tipos de frecuencia con rachas honestas:**
   - **Diario** (con período de gracia durante el día actual).
-  - **Días específicos** (ej. Lun/Mié/Vie — los días libres no rompen la racha y los días extra no la inflan artificialmente).
+  - **Días específicos** (ej. Lun/Mié/Vie — los días libres se bloquean para evitar errores, no rompen la racha y no la inflan artificialmente).
   - **Meta semanal** (ej. 4 veces por semana — racha en semanas consecutivas).
-- **Offline-First real:** creá hábitos, reordenalos o marcá días **sin Wi-Fi ni datos** (incluye Service Worker para abrir la PWA en modo avión). Cuando vuelve la señal, los cambios pendientes se sincronizan solos con la nube y te avisa si queda algo pendiente.
-- **Cuenta en la nube o modo local sin fricción:** podés probar sin cuenta y, si después te registrás con Google o email, tus hábitos locales se migran automáticamente a tu cuenta.
-- **Google Calendar y Apple Calendar (`.ics`):** agendá bloques recurrentes sin otorgar permisos ni tokens de tu cuenta de Google.
+- **Offline-First real:** creá hábitos, reordenalos o marcá días **sin Wi-Fi ni datos** (incluye Service Worker Network-First para abrir la PWA en modo avión y actualizarse sola cuando hay señal).
+- **Google Calendar y Apple Calendar (`.ics`):** agendá bloques recurrentes para todo el año o sin fecha fin mediante enlace oficial o descarga directa `.ics` (sin pedir acceso ni tokens de tu cuenta de Google).
 - **Control total de tus datos:** reordenamiento manual, backup portable JSON, interfaz bilingüe (**Español / English**), tema oscuro/claro y eliminación completa de cuenta.
 
 ---
@@ -55,19 +56,20 @@ En vez de sobrecargar la app con librerías, el proyecto se enfoca en resolver b
 lib/
 ├── main.dart                     # Inicialización (SharedPreferences, Supabase PKCE, sesión)
 ├── app/                          # Tema, TsigoApp y providers globales
-├── core/                         # CalendarDate, traducciones ES/EN, política de contraseñas
+├── core/                         # CalendarDate, traducciones ES/EN, safe-area PWA, política de contraseñas
 └── features/
     ├── auth/                     # Login Google/Email, recuperación de clave, 2FA y borrado de cuenta
-    ├── calendar/                 # Enlaces recurrentes a Google Calendar (RRULE) y .ics
+    ├── calendar/                 # Enlaces recurrentes a Google Calendar (RRULE) y descarga .ics
     ├── habits/
     │   ├── domain/               # Entidades, cálculo de rachas y contrato del repositorio
     │   ├── data/                 # Caché local, Supabase, cola offline-first y migración de invitado
-    │   └── presentation/         # Heatmaps (CustomPainter), matriz 5 días, detalle y reordenamiento
-    ├── onboarding/               # Pantalla inicial de acceso en 1 paso
+    │   └── presentation/         # Heatmaps (CustomPainter), matriz 5 días con swipe, detalle y reordenar
+    ├── onboarding/               # Pantalla de acceso Google / Email
     └── settings/                 # Ajustes, backup JSON y sección de seguridad avanzada
+android/                          # Configuración nativa lista para compilar APK (íconos, splash y deep link)
 supabase/migrations/              # Esquema PostgreSQL con RLS, Realtime y RPC de borrado de cuenta
-web/                              # PWA manifest, splash y Service Worker offline (sw.js)
-test/                             # Tests unitarios, de sincronización offline y de interfaz
+web/                              # PWA manifest, íconos, splash y Service Worker offline (sw.js)
+test/                             # 56+ tests unitarios, de sincronización offline y de interfaz
 ```
 
 ---
@@ -100,7 +102,7 @@ flutter run -d web-server --web-port 8080 --release
 ### 4. Correr verificaciones y tests
 ```bash
 dart format --output=none --set-exit-if-changed .
-flutter analyze --fatal-infos
+dart analyze --fatal-infos
 flutter test
 ```
 
@@ -108,14 +110,17 @@ flutter test
 
 ## 🗺️ Roadmap
 
-- [x] Vista rápida de 5 días como portada + detalle con estadísticas y heatmaps de 52 semanas
-- [x] Rachas precisas para hábitos diarios, días específicos y metas semanales
+- [x] Vista rápida de 5 días con tildes (`✓`), columna `HOY`, nombres desplegables y rachas con 🔥
+- [x] Gestos de *swipe* estilo iOS/WhatsApp para archivar/restaurar o eliminar + filtro solo archivados
+- [x] Acceso directo sin cuenta (2 hábitos invitado + migración automática al registrarse)
+- [x] Rachas precisas con bloqueo de días libres en hábitos por días específicos
 - [x] Modo Offline-First real (caché local + cola persistente + Service Worker PWA)
-- [x] Sincronización en la nube con Supabase PostgreSQL + RLS + migración desde modo invitado
-- [x] Reordenamiento manual, backup JSON, agenda en Google/Apple Calendar y borrado de cuenta
+- [x] Reordenamiento manual, backup JSON, agenda Google/Apple Calendar (`.ics`) y borrado de cuenta
 - [x] CI automatizado en GitHub Actions + despliegue continuo a Vercel ([tsigo.vercel.app](https://tsigo.vercel.app))
-- [ ] Instaladores nativos para Windows (`.exe`) y Android (`.apk`)
-- [ ] Hábitos con metas numéricas (ej. litros de agua, páginas leídas) y recordatorios push
+- [x] Micro-animaciones (rebote + chispitas + salto de 🔥 al 100%) y sonido táctil configurable (Web Audio)
+- [ ] Preferencias de visualización en Ajustes (ventana de días pasados vs. próximos días)
+- [ ] Publicación de instalador nativo Android (`.apk` vía GitHub Releases) y Windows (`.exe`)
+- [ ] Hábitos con metas numéricas (ej. litros de agua, páginas leídas) y recordatorios
 
 ---
 

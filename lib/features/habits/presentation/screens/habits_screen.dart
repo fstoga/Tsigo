@@ -256,10 +256,14 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     final user = ref.watch(authUserProvider);
 
     final allItems = summariesAsync.asData?.value ?? const <HabitWithStats>[];
-    final hasItems = allItems.isNotEmpty;
     final activeItems = allItems
         .where((item) => !item.habit.isArchived)
         .toList();
+    final visibleItems = showArchived
+        ? allItems.where((item) => item.habit.isArchived).toList()
+        : activeItems;
+    final hasItems = visibleItems.isNotEmpty;
+    final hasAnyStoredHabits = allItems.isNotEmpty;
     final scheduledTodayItems = activeItems
         .where((item) => item.habit.frequency.isScheduledOn(today))
         .toList();
@@ -309,60 +313,19 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               if (progressTarget.isNotEmpty) ...[
                 const SizedBox(width: 10),
                 Flexible(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isPerfectDay
-                          ? const Color(0xFF10D98E).withValues(alpha: 0.16)
-                          : tokens.subtlePill,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: isPerfectDay
-                            ? const Color(0xFF10D98E).withValues(alpha: 0.45)
-                            : tokens.cardBorder,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (isPerfectDay) ...[
-                          const Icon(
-                            Icons.local_fire_department_rounded,
-                            size: 13,
-                            color: Color(0xFF10D98E),
+                  child: _TodayProgressPill(
+                    isPerfectDay: isPerfectDay,
+                    label: isCompactScreen
+                        ? strings.completedTodayCompact(
+                            completedTodayCount,
+                            progressTarget.length,
+                          )
+                        : isPerfectDay
+                        ? '${strings.completedTodaySummary(completedTodayCount, progressTarget.length)} · ${strings.perfectDayFull}'
+                        : strings.completedTodaySummary(
+                            completedTodayCount,
+                            progressTarget.length,
                           ),
-                          const SizedBox(width: 3),
-                        ],
-                        Flexible(
-                          child: Text(
-                            isCompactScreen
-                                ? strings.completedTodayCompact(
-                                    completedTodayCount,
-                                    progressTarget.length,
-                                  )
-                                : isPerfectDay
-                                ? '${strings.completedTodaySummary(completedTodayCount, progressTarget.length)} · ${strings.perfectDayFull}'
-                                : strings.completedTodaySummary(
-                                    completedTodayCount,
-                                    progressTarget.length,
-                                  ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: isPerfectDay
-                                  ? const Color(0xFF10D98E)
-                                  : tokens.mutedText,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ],
@@ -410,8 +373,9 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               ),
               const SizedBox(width: 8),
             ],
-            if (hasItems || showArchived) ...[
+            if (hasAnyStoredHabits || showArchived) ...[
               _HeaderCircleButton(
+                key: const Key('toggle-archived-button'),
                 tooltip: showArchived
                     ? strings.hideArchived
                     : strings.showArchived,
@@ -435,7 +399,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                 ),
               ),
             ),
-            if (hasItems) ...[
+            if (hasAnyStoredHabits && !showArchived) ...[
               const SizedBox(width: 8),
               _HeaderCircleButton(
                 key: const Key('new-habit-fab'),
@@ -515,7 +479,18 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                 ),
               ),
               data: (items) {
-                if (items.isEmpty) {
+                final displayed = showArchived
+                    ? items.where((item) => item.habit.isArchived).toList()
+                    : items.where((item) => !item.habit.isArchived).toList();
+
+                if (displayed.isEmpty) {
+                  if (showArchived) {
+                    return _EmptyArchivedState(
+                      strings: strings,
+                      onBackToActive: () =>
+                          ref.read(showArchivedProvider.notifier).reset(),
+                    );
+                  }
                   if (syncStatus.isAwaitingInitialCloudSync) {
                     return Center(
                       child: Column(
@@ -566,17 +541,17 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 680),
                       child: HabitWeekMatrix(
-                        items: items,
+                        items: displayed,
                         today: today,
                         strings: strings,
                         scrollController: _scrollController,
-                        showQuickTip: !_quickTipDismissed,
+                        showQuickTip: !_quickTipDismissed && !showArchived,
                         onDismissQuickTip: () => unawaited(_dismissQuickTip()),
-                        onReorder: items.length > 1
+                        onReorder: displayed.length > 1 && !showArchived
                             ? () => unawaited(
                                 _openReorderDialog(
                                   context,
-                                  items,
+                                  displayed,
                                   strings,
                                   actions,
                                 ),
@@ -620,11 +595,11 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                               16,
                               listBottomPad,
                             ),
-                            itemCount: items.length,
+                            itemCount: displayed.length,
                             separatorBuilder: (_, _) =>
                                 const SizedBox(height: 12),
                             itemBuilder: (context, index) {
-                              final item = items[index];
+                              final item = displayed[index];
                               return HabitCard(
                                 item: item,
                                 today: today,
@@ -655,7 +630,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                             spacing: 14,
                             runSpacing: 14,
                             children: [
-                              for (final item in items)
+                              for (final item in displayed)
                                 SizedBox(
                                   width: cardWidth,
                                   child: HabitCard(
@@ -696,6 +671,113 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TodayProgressPill extends StatefulWidget {
+  const _TodayProgressPill({required this.isPerfectDay, required this.label});
+
+  final bool isPerfectDay;
+  final String label;
+
+  @override
+  State<_TodayProgressPill> createState() => _TodayProgressPillState();
+}
+
+class _TodayProgressPillState extends State<_TodayProgressPill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _popController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+
+  @override
+  void didUpdateWidget(covariant _TodayProgressPill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isPerfectDay && widget.isPerfectDay) {
+      unawaited(_popController.forward(from: 0));
+    }
+  }
+
+  @override
+  void dispose() {
+    _popController.dispose();
+    super.dispose();
+  }
+
+  double _scaleFor(double t) {
+    if (t <= 0 || t >= 1) return 1.0;
+    if (t < 0.45) {
+      return 1.0 + 0.16 * Curves.easeOut.transform(t / 0.45);
+    }
+    return 1.16 - 0.16 * Curves.easeInOut.transform((t - 0.45) / 0.55);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tsigoColors;
+    const emerald = Color(0xFF10D98E);
+
+    return AnimatedBuilder(
+      animation: _popController,
+      builder: (context, child) {
+        final t = _popController.value;
+        final glow = t > 0 && t < 1 ? (1.0 - t) * 0.45 : 0.0;
+        return Transform.scale(
+          scale: _scaleFor(t),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: widget.isPerfectDay
+                  ? emerald.withValues(alpha: 0.16)
+                  : tokens.subtlePill,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: widget.isPerfectDay
+                    ? emerald.withValues(alpha: 0.45)
+                    : tokens.cardBorder,
+              ),
+              boxShadow: glow > 0
+                  ? [
+                      BoxShadow(
+                        color: emerald.withValues(alpha: glow),
+                        blurRadius: 14,
+                        spreadRadius: 1,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: child,
+          ),
+        );
+      },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.isPerfectDay) ...[
+            const Icon(
+              Icons.local_fire_department_rounded,
+              size: 13,
+              color: emerald,
+            ),
+            const SizedBox(width: 3),
+          ],
+          Flexible(
+            child: Text(
+              widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: widget.isPerfectDay ? emerald : tokens.mutedText,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -979,6 +1061,73 @@ class _EmptyHabitsState extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyArchivedState extends StatelessWidget {
+  const _EmptyArchivedState({
+    required this.strings,
+    required this.onBackToActive,
+  });
+
+  final AppStrings strings;
+  final VoidCallback onBackToActive;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tsigoColors;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: tokens.subtlePill,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: tokens.cardBorder),
+                ),
+                child: Icon(
+                  Icons.inventory_2_outlined,
+                  size: 26,
+                  color: tokens.mutedText,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                strings.noArchivedTitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                strings.noArchivedSubtitle,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.4,
+                  color: tokens.mutedText,
+                ),
+              ),
+              const SizedBox(height: 18),
+              OutlinedButton(
+                onPressed: onBackToActive,
+                child: Text(strings.backToActiveHabits),
               ),
             ],
           ),

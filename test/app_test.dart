@@ -224,5 +224,11 @@ void main() {
 
     // Sample habit 2 ("Entrenar fuerza") is Mon/Wed/Fri, so Thursday is a rest day.
     expect(find.byTooltip('Día libre'), findsWidgets);
+
+    // Toggling archived view shows ONLY archived habits (none initially).
+    await tester.tap(find.byKey(const Key('toggle-archived-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('No tenés hábitos archivados'), findsOneWidget);
+    expect(find.text('Leer 20 minutos'), findsNothing);
   });
 }

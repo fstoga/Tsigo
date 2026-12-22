@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tsigo/app/providers/settings_provider.dart';
+import 'package:tsigo/core/audio/sound_effects.dart';
 import 'package:tsigo/core/date/calendar_date.dart';
 import 'package:tsigo/features/auth/presentation/providers/auth_provider.dart';
 import 'package:tsigo/features/habits/data/repositories/local_habit_repository.dart';
@@ -339,6 +340,14 @@ final class HabitActions {
     final optimisticNotifier = _ref.read(
       optimisticCompletionsProvider.notifier,
     );
+    // Play tactile mechanical click synchronously inside the user gesture so
+    // Safari iOS unlocks Web Audio on the very first tap.
+    final soundEnabled = _ref.read(appSettingsProvider).soundEnabled;
+    if (nextDone) {
+      SoundEffects.playCheck(enabled: soundEnabled);
+    } else {
+      SoundEffects.playUncheck(enabled: soundEnabled);
+    }
     // 1. Update UI immediately (0ms).
     optimisticNotifier.setOptimistic(habitId, date, value: nextDone);
 

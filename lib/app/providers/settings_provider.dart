@@ -19,6 +19,7 @@ final class SettingsNotifier extends Notifier<AppSettings> {
   static const String languageKey = 'tsigo_language';
   static const String onboardingKey = 'tsigo_onboarding_done';
   static const String keepSignedInKey = 'tsigo_keep_signed_in';
+  static const String soundEnabledKey = 'tsigo_sound_enabled';
 
   @override
   AppSettings build() {
@@ -27,12 +28,14 @@ final class SettingsNotifier extends Notifier<AppSettings> {
     final languageName = prefs.getString(languageKey);
     final onboardingDone = prefs.getBool(onboardingKey) ?? false;
     final keepSignedIn = prefs.getBool(keepSignedInKey) ?? true;
+    final soundEnabled = prefs.getBool(soundEnabledKey) ?? true;
 
     return AppSettings(
       themeMode: _parseThemeMode(themeName),
       language: _parseLanguage(languageName),
       onboardingCompleted: onboardingDone,
       keepSignedIn: keepSignedIn,
+      soundEnabled: soundEnabled,
     );
   }
 
@@ -51,6 +54,11 @@ final class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> setKeepSignedIn({required bool value}) async {
     state = state.copyWith(keepSignedIn: value);
     await ref.read(sharedPreferencesProvider).setBool(keepSignedInKey, value);
+  }
+
+  Future<void> setSoundEnabled({required bool value}) async {
+    state = state.copyWith(soundEnabled: value);
+    await ref.read(sharedPreferencesProvider).setBool(soundEnabledKey, value);
   }
 
   Future<void> completeOnboarding() async {

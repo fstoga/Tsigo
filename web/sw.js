@@ -3,7 +3,7 @@
 // automatically on launch without logging out or clearing cache, while still
 // booting offline in airplane mode from the cached copy.
 
-const CACHE_NAME = 'tsigo-app-shell-v6';
+const CACHE_NAME = 'tsigo-app-shell-v7';
 
 const PRECACHE_URLS = [
   './',

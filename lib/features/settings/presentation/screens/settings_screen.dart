@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tsigo/app/providers/settings_provider.dart';
 import 'package:tsigo/app/theme.dart';
+import 'package:tsigo/core/audio/sound_effects.dart';
 import 'package:tsigo/core/l10n/app_strings.dart';
 import 'package:tsigo/core/settings/app_settings.dart';
 import 'package:tsigo/core/widgets/ios_segmented_control.dart';
@@ -521,6 +522,35 @@ class SettingsScreen extends ConsumerWidget {
                           selected: settings.language,
                           onChanged: (lang) =>
                               unawaited(settingsNotifier.setLanguage(lang)),
+                        ),
+                        const SizedBox(height: 12),
+                        Divider(height: 1, color: tokens.cardBorder),
+                        SwitchListTile.adaptive(
+                          key: const Key('sound-effects-switch'),
+                          contentPadding: EdgeInsets.zero,
+                          value: settings.soundEnabled,
+                          onChanged: (value) {
+                            if (value) {
+                              SoundEffects.playCheck(enabled: true);
+                            }
+                            unawaited(
+                              settingsNotifier.setSoundEnabled(value: value),
+                            );
+                          },
+                          title: Text(
+                            strings.soundEffectsLabel,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            strings.soundEffectsSubtitle,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: tokens.mutedText,
+                            ),
+                          ),
                         ),
                       ],
                     ),
