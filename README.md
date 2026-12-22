@@ -46,7 +46,7 @@ En vez de sobrecargar la app con librerías, el proyecto se enfoca en resolver b
    Cada acción se guarda primero en el dispositivo (respuesta en 0 ms) y se agrega a una cola persistente que sincroniza contra **Supabase (PostgreSQL + Realtime)** apenas hay red. La cola separa **errores de red** (reintenta luego) de **errores definitivos de base de datos** (por ejemplo, marcar offline un hábito que borraste desde otro dispositivo), descartando solo la operación inválida para no trabar el resto.
 
 3. **Seguridad pragmática desde la base de datos**
-   La app usa **OAuth 2.0 con PKCE** para Google y **Row Level Security (RLS)** en PostgreSQL (`auth.uid() = user_id`), garantizando a nivel motor de base de datos que ningún usuario pueda leer ni modificar hábitos ajenos. También incluye políticas de contraseña, recuperación de clave, eliminación segura de cuenta (`delete_own_account`) y 2FA opcional (detallado en [`SECURITY.md`](SECURITY.md)).
+   La app delega el acceso con Google mediante **OAuth 2.0** (**PKCE** en móvil nativo y flujo **implicit** en Web PWA sobre HTTPS, documentado en [`SECURITY.md`](SECURITY.md) por compatibilidad de enlaces de recuperación entre navegadores en iOS) y protege los datos con **Row Level Security (RLS)** en PostgreSQL (`auth.uid() = user_id`), garantizando a nivel motor de base de datos que ningún usuario pueda leer ni modificar hábitos ajenos. También incluye políticas de contraseña, recuperación de clave, eliminación segura de cuenta (`delete_own_account`) y 2FA opcional.
 
 ---
 
@@ -54,7 +54,7 @@ En vez de sobrecargar la app con librerías, el proyecto se enfoca en resolver b
 
 ```text
 lib/
-├── main.dart                     # Inicialización (SharedPreferences, Supabase PKCE, sesión)
+├── main.dart                     # Inicialización (SharedPreferences, Supabase Auth, sesión)
 ├── app/                          # Tema, TsigoApp y providers globales
 ├── core/                         # CalendarDate, traducciones ES/EN, safe-area PWA, política de contraseñas
 └── features/
